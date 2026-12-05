@@ -1,0 +1,218 @@
+isglides: false
+version: 1.1
+symbols:
+  - {symbol: a, type: vowel}
+  - {symbol: aa, type: vowel}
+  - {symbol: ax, type: vowel}
+  - {symbol: ae, type: vowel}
+  - {symbol: ah, type: vowel}
+  - {symbol: ao, type: vowel}
+  - {symbol: aw, type: vowel}
+  - {symbol: ay, type: vowel}
+  - {symbol: b, type: stop}
+  - {symbol: by, type: stop}
+  - {symbol: bw, type: stop}
+  - {symbol: ch, type: affricate}
+  - {symbol: d, type: stop}
+  - {symbol: dy, type: stop}
+  - {symbol: dw, type: stop}
+  - {symbol: dh, type: fricative}
+  - {symbol: dx, type: tap}
+  - {symbol: dr, type: fricative}
+  - {symbol: e, type: vowel}
+  - {symbol: eh, type: vowel}
+  - {symbol: er, type: vowel}
+  - {symbol: ey, type: vowel}
+  - {symbol: f, type: fricative}
+  - {symbol: g, type: stop}
+  - {symbol: gy, type: stop}
+  - {symbol: gw, type: stop}
+  - {symbol: hh, type: aspirate}
+  - {symbol: h, type: aspirate}
+  - {symbol: hy, type: aspirate}
+  - {symbol: hw, type: aspirate}
+  - {symbol: i, type: vowel}
+  - {symbol: ih, type: vowel}
+  - {symbol: iy, type: vowel}
+  - {symbol: jh, type: affricate}
+  - {symbol: j, type: affricate}
+  - {symbol: jy, type: affricate}
+  - {symbol: jw, type: affricate}
+  - {symbol: k, type: stop}
+  - {symbol: ky, type: stop}
+  - {symbol: kw, type: stop}
+  - {symbol: kr, type: stop}
+  - {symbol: l, type: liquid}
+  - {symbol: m, type: nasal}
+  - {symbol: my, type: nasal}
+  - {symbol: mw, type: nasal}
+  - {symbol: n, type: nasal}
+  - {symbol: ny, type: nasal}
+  - {symbol: nw, type: nasal}
+  - {symbol: ng, type: nasal}
+  - {symbol: o, type: vowel}
+  - {symbol: ow, type: vowel}
+  - {symbol: oy, type: vowel}
+  - {symbol: p, type: stop}
+  - {symbol: py, type: stop}
+  - {symbol: pw, type: stop}
+  - {symbol: q, type: stop}
+  - {symbol: r, type: liquid}
+  - {symbol: ry, type: tap}
+  - {symbol: s, type: fricative}
+  - {symbol: st, type: fricative}
+  - {symbol: sh, type: fricative}
+  - {symbol: t, type: stop}
+  - {symbol: ts, type: fricative}
+  - {symbol: ty, type: stop}
+  - {symbol: tw, type: stop}
+  - {symbol: th, type: fricative}
+  - {symbol: tr, type: fricative}
+  - {symbol: u, type: vowel}
+  - {symbol: uh, type: vowel}
+  - {symbol: uw, type: vowel}
+  - {symbol: v, type: fricative}
+  - {symbol: w, type: semivowel}
+  - {symbol: y, type: semivowel}
+  - {symbol: z, type: fricative}
+  - {symbol: zh, type: fricative}
+# extras
+  - {symbol: Br, type: tail}
+  - {symbol: nG, type: nasal}
+  - {symbol: rx, type: tap}
+  - {symbol: rh, type: liquid}
+  - {symbol: ai, type: vowel}
+  - {symbol: ei, type: vowel}
+  - {symbol: oi, type: vowel}
+  - {symbol: au, type: vowel}
+  - {symbol: ou, type: vowel}
+  - {symbol: vf, type: stop}
+  - {symbol: R, type: tail}
+  - {symbol: Br, type: tail}
+
+timings:
+  - {symbol: n, value: 1.3}
+
+replacements:
+  - {from: ng, to: nG}
+  - {from: q, to: ["."]}
+  - {from: r, to: rh}
+  - {from: ay, to: ai}
+  - {from: ey, to: ei}
+  - {from: oy, to: oi}
+  - {from: aw, to: au}
+  - {from: ow, to: ou}
+  - {from: uw, to: u}
+  - {from: ao, to: o}
+  - {from: iy, to: i}
+  - {from: hh, to: h}
+  - {from: [w, iy], to: [w, ih]}
+  - {from: eh, to: e}
+# rh contextual
+  - {from: ["consonants", r], to: ["consonants", r, rh]}
+  - {from: [s, t, r], to: [st, r, rh]}
+  - {from: [aa ,r], to: [a, rh]}
+# ay
+  - {from: ["vowels=ay,ai", "vowel!ai,ay"], to: [a, y, "vowel"], where: all}
+  - {from: ["vowels=ay,ai", "consonants", "null"], to: ["vowels=ay,ai", i, "consonants", "null"], where: all}
+# ey
+  - {from: ["vowels=ey,ei", "vowel!ei,ey"], to: [e, y, "vowel"], where: all}
+  - {from: ["vowels=ey,ei", "consonants", "null"], to: ["vowels=ey,ei", i, "consonants", "null"], where: all}
+# oy
+  - {from: ["vowels=oy,oi", "vowel!oi,oy"], to: [o, y, "vowel"], where: all}
+  - {from: ["vowels=oy,oi", "consonants", "null"], to: ["vowels=oy,oi", i, "consonants", "null"], where: all}
+# aw
+  - {from: ["vowels=aw,au", "vowel!aw,au"], to: [ae, w, "vowel"], where: all}
+  - {from: ["vowels=aw,au", "consonants", "null"], to: ["vowels=aw,au", u, "consonants", "null"], where: all}
+# ow
+  - {from: ["vowels=ow,ou", "vowel!ow,ou"], to: [o, w, "vowel"], where: all}
+  - {from: ["vowels=ow,ou", "consonants", "null"], to: ["vowels=ow,ou", u, "consonants", "null"], where: all}
+# er
+  - {from: [er, "vowel!er"], to: [er, rh, "vowel"], where: all}
+
+# other vv
+  - {from: [i, "vowel!a,e,i,o,u"], to: [i, y, "vowel!a,e,i,o,u"], where: all}
+  - {from: ["vowels=u,o", "vowel!a,e,i,o,u"], to: ["vowels=u,o", w, "vowel!a,e,i,o,u"], where: all}
+
+vowelsustains:
+# ay
+  - {symbol: ai, sustain: _ai, offset: 0.6}
+  - {symbol: "ai ai", sustain: false}
+  - {symbol: "- ai", sustain: false}
+# ey
+  - {symbol: ei, sustain: _ei, offset: 0.6}
+  - {symbol: "ei ei", sustain: false}
+  - {symbol: "- ei", sustain: false}
+# oy
+  - {symbol: oi, sustain: _oi, offset: 0.6}
+  - {symbol: "oi oi", sustain: false}
+  - {symbol: "- oi", sustain: false}
+# aw
+  - {symbol: au, sustain: _au, offset: 0.6}
+  - {symbol: "au au", sustain: false}
+  - {symbol: "- au", sustain: false}
+# ow
+  - {symbol: ou, sustain: _ou, offset: 0.6}
+  - {symbol: "ou ou", sustain: false}
+  - {symbol: "- ou", sustain: false}
+
+fallbacks:
+# ay
+  - {from: ai, to: a}
+  - {from: "ai ", to: "i "}
+# ey
+  - {from: ei, to: e}
+  - {from: "ei ", to: "i "}
+# oy
+  - {from: oi, to: o}
+  - {from: "oi ", to: "i "}
+# aw
+  - {from: au, to: a}
+  - {from: "au ", to: "u "}
+# ow
+  - {from: ou, to: o}
+  - {from: "ou ", to: "u "}
+
+# others
+  - {from: Br, to: Br1}
+  - {from: rh, to: r}
+  - {from: ".", to: [".", "-"]}
+  - {from: " .", to: [".", " -"]}
+
+entries:
+  - {grapheme: br, phonemes: [Br]}
+  - {grapheme: ".br", phonemes: [Br]}
+  - {grapheme: SP, phonemes: ["-"]}
+  - {grapheme: AP, phonemes: [Br]}
+  - {grapheme: b, phonemes: [b]}
+  - {grapheme: cl, phonemes: [q]}
+  - {grapheme: d, phonemes: [d]}
+  - {grapheme: dh, phonemes: [dh]}
+  - {grapheme: dr, phonemes: [dr]}
+  - {grapheme: dx, phonemes: [dx]}
+  - {grapheme: f, phonemes: [f]}
+  - {grapheme: g, phonemes: [g]}
+  - {grapheme: h, phonemes: [hh]}
+  - {grapheme: hh, phonemes: [hh]}
+  - {grapheme: j, phonemes: [jh]}
+  - {grapheme: jh, phonemes: [jh]}
+  - {grapheme: k, phonemes: [k]}
+  - {grapheme: l, phonemes: [l]}
+  - {grapheme: m, phonemes: [m]}
+  - {grapheme: n, phonemes: [n]}
+  - {grapheme: ng, phonemes: [ng]}
+  - {grapheme: p, phonemes: [p]}
+  - {grapheme: q, phonemes: [q]}
+  - {grapheme: r, phonemes: [r]}
+  - {grapheme: rr, phonemes: [dx]}
+  - {grapheme: s, phonemes: [s]}
+  - {grapheme: sh, phonemes: [sh]}
+  - {grapheme: t, phonemes: [t]}
+  - {grapheme: th, phonemes: [th]}
+  - {grapheme: tr, phonemes: [tr]}
+  - {grapheme: vf, phonemes: [vf]}
+  - {grapheme: v, phonemes: [v]}
+  - {grapheme: w, phonemes: [w]}
+  - {grapheme: y, phonemes: [y]}
+  - {grapheme: z, phonemes: [z]}
+  - {grapheme: zh, phonemes: [zh]}
