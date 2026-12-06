@@ -28,9 +28,11 @@ namespace OpenUtau.Plugin.Builtin {
 
             };
             this.consonants = "b,ch,d,dh,dr,dx,f,ff,g,hh,jh,k,l,m,n,nx,ng,p,q,r,s,sh,t,th,tr,v,w,y,z,zh,R,pp,tt,dd".Split(',');
-            this.dictionaryReplacements = ("aa=a;ae={;ah=V;ao=o;aw=aU;ax=@;ay=aI;" +
-            "dx=dd;eh=e;er=3;ey=eI;f=ff;hh=h;ih=I;iy=i;jh=j;ow=oU;oy=OI;" +
-            "q=q;r=R;" + "uh=U;uw=u;" + "t=tt;p=pp;d=d").Split(';')
+            this.dictionaryReplacements = (
+                "ax=x;aa=a;ae={;ah=V;ao=o;aw=aU;ay=aI;" +
+                "b=b;ch=ch;d=d;dh=dh;eh=e;er=3;ey=eI;f=ff;g=g;hh=h;hhy=hh;ih=I;iy=i;jh=j;k=kk;l=l;m=m;n=n;ng=ng;ow=oU;oy=OI;" +
+                "p=pp;r=R;s=s;sh=sh;t=tt;th=th;uh=U;uw=u;v=v;w=w;y=y;z=z;zh=zh;dx=dd;"
+                    ).Split(';')
                 .Select(entry => entry.Split('='))
                 .Where(parts => parts.Length == 2)
                 .Where(parts => parts[0] != parts[1])
