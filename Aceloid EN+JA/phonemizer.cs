@@ -22,7 +22,7 @@ namespace OpenUtau.Plugin.Builtin {
     [Phonemizer("Aceloid EN+JA Phonemizer", "Aceloid EN+JA", "Cadlaxa", language: "EN")]
     public class aceloid : SyllableBasedPhonemizer {
         protected override string YamlFileName => "aceloid-en+ja.yaml";
-        protected override string YamlVersion => "1.1";
+        protected override string YamlVersion => "1.2";
         protected override byte[] YamlTemplate => Aceloid_EN_JA.Resource1.aceloid_en_ja;
         public aceloid() {
             this.vowels = new string[] {
@@ -116,7 +116,18 @@ namespace OpenUtau.Plugin.Builtin {
                 {"ey", "i"},
                 {"oy", "i"},
                 {"aw", "u"},
-                {"ow", "u"},       
+                {"ow", "u"},
+
+                {"aa", "a"},
+                {"ah", "a"},
+                {"ax", "a"},
+                {"ae", "e"},
+                {"ao", "o"},
+                {"eh", "e"},
+                {"uh", "u"},
+                {"uw", "u"},
+                {"ih", "i"},
+                {"ux", "u"},
             };
 
         private string GetVcVowel(string vowel) {
@@ -329,10 +340,10 @@ namespace OpenUtau.Plugin.Builtin {
             // [V V] or [V C][C V]/[V]
             } else if (syllable.IsVV) {
                 if (!CanMakeAliasExtension(syllable)) {
-
+                    string HprevV = GetVcVowel(prevV);
                     string vvSpace = $"{prevV} {v}";
                     string vvNoSpace = $"{prevV}{v}";
-                    string vvH = $"{prevV} {ToHiragana(v, syllable.vowelTone)}";
+                    string vvH = $"{HprevV} {ToHiragana(v, syllable.vowelTone)}";
                     string validVvH = ValidateAlias(vvH, syllable.vowelTone);
                     string validVvSpace = ValidateAlias(vvSpace, syllable.vowelTone);
                     string validVvNoSpace = ValidateAlias(vvNoSpace, syllable.vowelTone);
@@ -532,11 +543,13 @@ namespace OpenUtau.Plugin.Builtin {
                     }
                 }
             } else { // VCV
+                string HprevV = GetVcVowel(prevV);
                 var crv = $"{cc.Last()} {v}";
                 var cv = $"{cc.Last()}{v}";
                 var cvH = ToHiragana(cv, syllable.vowelTone);
                 var vcv = $"{prevV} {cc[0]}{v}";
                 var vcvH = $"{prevV} {cvH}";
+                var vcvH2 = $"{HprevV} {vH}{cc[0]}";
                 var vcv2 = $"{prevV}{cc[0]}{v}";
                 var vcvEnd = $"{prevV}{cc[0]} {v}";
                 var vccv = $"{prevV} {string.Join("", cc)}{v}";
@@ -550,6 +563,8 @@ namespace OpenUtau.Plugin.Builtin {
                     basePhoneme = vcv;
                 } else if (sameSubbank && syllable.IsVCVWithOneConsonant && (HasOto(vcvH, syllable.vowelTone) && HasOto(ValidateAlias(vcvH), syllable.vowelTone)) && prevWordConsonantsCount == 0 && CurrentWordCc.Length == 1) {
                     basePhoneme = vcvH;
+                } else if (sameSubbank && syllable.IsVCVWithOneConsonant && (HasOto(vcvH2, syllable.vowelTone) && HasOto(ValidateAlias(vcvH2), syllable.vowelTone)) && prevWordConsonantsCount == 0 && CurrentWordCc.Length == 1) {
+                    basePhoneme = vcvH2;
                 } else if (sameSubbank && syllable.IsVCVWithOneConsonant && (HasOto(vcv2, syllable.vowelTone) && HasOto(ValidateAlias(vcv2), syllable.vowelTone)) && prevWordConsonantsCount == 0 && CurrentWordCc.Length == 1) {
                     basePhoneme = vcv2;
                     // Use end VCV if current word does not start with a consonant but the previous word does end with one
@@ -570,10 +585,10 @@ namespace OpenUtau.Plugin.Builtin {
                     lastC = 0;
                 } else {
                     /// CV
-                    if (HasOto(crv, syllable.vowelTone) || HasOto(ValidateAlias(crv, syllable.vowelTone), syllable.vowelTone) || HasOto(cv, syllable.vowelTone) || HasOto(ValidateAlias(cv, syllable.vowelTone), syllable.vowelTone)) {
-                        basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
-                    } else if (HasOto(cvH, syllable.vowelTone) || HasOto(ValidateAlias(cvH, syllable.vowelTone), syllable.vowelTone)) {
+                    if (HasOto(cvH, syllable.vowelTone) || HasOto(ValidateAlias(cvH, syllable.vowelTone), syllable.vowelTone)) {
                         basePhoneme = AliasFormat(cvH, "dynMid", syllable.vowelTone, "");
+                    } else if (HasOto(crv, syllable.vowelTone) || HasOto(ValidateAlias(crv, syllable.vowelTone), syllable.vowelTone) || HasOto(cv, syllable.vowelTone) || HasOto(ValidateAlias(cv, syllable.vowelTone), syllable.vowelTone)) {
+                        basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                     } else {
                         basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                     }
@@ -584,27 +599,27 @@ namespace OpenUtau.Plugin.Builtin {
                         var ccvH = ToHiragana($"{string.Join("", cc)}{v}", syllable.vowelTone);
                         /// CCV
                         if (CurrentWordCc.Length >= 2) {
-                            if ((HasOto(ccv, syllable.vowelTone) || HasOto(ValidateAlias(ccv), syllable.vowelTone) || HasOto(ccv1, syllable.vowelTone) || HasOto(ValidateAlias(ccv1), syllable.vowelTone))) {
-                                basePhoneme = AliasFormat($"{string.Join("", cc)} {v}", "dynMid", syllable.vowelTone, "");
-                                lastC = i;
-                                break;
-                            } else if ((HasOto(ccvH, syllable.vowelTone) || HasOto(ValidateAlias(ccvH), syllable.vowelTone))) {
+                            if ((HasOto(ccvH, syllable.vowelTone) || HasOto(ValidateAlias(ccvH), syllable.vowelTone))) {
                                 basePhoneme = AliasFormat(ccvH, "dynMid", syllable.vowelTone, "");
                                 lastC = i;
                                 break;
-                            } else if (HasOto(crv, syllable.vowelTone) || HasOto(ValidateAlias(crv, syllable.vowelTone), syllable.vowelTone) || HasOto(cv, syllable.vowelTone) || HasOto(ValidateAlias(cv, syllable.vowelTone), syllable.vowelTone)) {
-                                basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
+                            } else if ((HasOto(ccv, syllable.vowelTone) || HasOto(ValidateAlias(ccv), syllable.vowelTone) || HasOto(ccv1, syllable.vowelTone) || HasOto(ValidateAlias(ccv1), syllable.vowelTone))) {
+                                basePhoneme = AliasFormat($"{string.Join("", cc)} {v}", "dynMid", syllable.vowelTone, "");
+                                lastC = i;
+                                break;
                             } else if (HasOto(cvH, syllable.vowelTone) || HasOto(ValidateAlias(cvH, syllable.vowelTone), syllable.vowelTone)) {
                                 basePhoneme = AliasFormat(cvH, "dynMid", syllable.vowelTone, "");
+                            } else if (HasOto(crv, syllable.vowelTone) || HasOto(ValidateAlias(crv, syllable.vowelTone), syllable.vowelTone) || HasOto(cv, syllable.vowelTone) || HasOto(ValidateAlias(cv, syllable.vowelTone), syllable.vowelTone)) {
+                                basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                             } else {
                                 basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                             }
                             /// C-Last
                         } else if (CurrentWordCc.Length == 1 && PreviousWordCc.Length == 1) {
-                            if (HasOto(crv, syllable.vowelTone) || HasOto(ValidateAlias(crv), syllable.vowelTone) || HasOto(cv, syllable.vowelTone) || HasOto(ValidateAlias(cv), syllable.vowelTone)) {
-                                basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
-                            } else if (HasOto(cvH, syllable.vowelTone) || HasOto(ValidateAlias(cvH), syllable.vowelTone)) {
+                            if (HasOto(cvH, syllable.vowelTone) || HasOto(ValidateAlias(cvH), syllable.vowelTone)) {
                                 basePhoneme = AliasFormat(cvH, "dynMid", syllable.vowelTone, "");
+                            } else if (HasOto(crv, syllable.vowelTone) || HasOto(ValidateAlias(crv), syllable.vowelTone) || HasOto(cv, syllable.vowelTone) || HasOto(ValidateAlias(cv), syllable.vowelTone)) {
+                                basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                             } else {
                                 basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                             }
@@ -946,10 +961,10 @@ namespace OpenUtau.Plugin.Builtin {
                         } else if (HasOto(ccvH, syllable.vowelTone) || HasOto(ValidateAlias(ccvH, syllable.vowelTone), syllable.vowelTone)) {
                             basePhoneme = AliasFormat(ccvH, "dynMid", syllable.vowelTone, "");
                             lastC = i;
-                        } else if (hasBaseCv && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
-                            basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                         } else if (hasBaseCvH && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
                             basePhoneme = AliasFormat(cvH, "dynMid", syllable.vowelTone, "");
+                        } else if (hasBaseCv && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
+                            basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                         }
 
                         // [C1 C2C3]
@@ -968,10 +983,10 @@ namespace OpenUtau.Plugin.Builtin {
                     }
                 } else if (CurrentWordCc.Length == 1 && PreviousWordCc.Length == 1) {
                     if (!usedFullCluster) {
-                        if (hasBaseCv && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
-                            basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
-                        } else if (hasBaseCvH && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
+                        if (hasBaseCvH && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
                             basePhoneme = AliasFormat(cvH, "dynMid", syllable.vowelTone, "");
+                        } else if (hasBaseCv && HasOto(cc1, syllable.tone) && !HasOto(ccv, syllable.vowelTone)) {
+                            basePhoneme = AliasFormat($"{cc.Last()} {v}", "dynMid", syllable.vowelTone, "");
                         }
                     }
                     if (!HasOto(cc1, syllable.tone)) {
