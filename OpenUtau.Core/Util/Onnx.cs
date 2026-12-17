@@ -92,19 +92,22 @@ namespace OpenUtau.Core {
                         WebGpuMinMajor, WebGpuMinMinor, version);
                     return false;
                 }
-                string? libraryPath = findWebGpuLibrary();
-                if (libraryPath == null) {
-                    Log.Information("WebGPU runner is not available: {Library} was not found next to the executable.",
-                        WebGpuLibraryName);
-                    return false;
-                }
-                env.RegisterExecutionProviderLibrary(WebGpuRegistrationName, libraryPath);
                 var found = env.GetEpDevices()
                     .Where(device => string.Equals(device.EpName, WebGpuEpName, StringComparison.OrdinalIgnoreCase))
                     .ToList();
                 if (found.Count == 0) {
-                    Log.Warning("WebGPU runner loaded {Library} but it reported no devices.", libraryPath);
-                    return false;
+                    string? libraryPath = findWebGpuLibrary();
+                    if (libraryPath == null) {
+                        Log.Information("WebGPU runner is not available: {Library} was not found next to the executable.",
+                            WebGpuLibraryName);
+                        return false;
+                    }
+                    env.RegisterExecutionProviderLibrary(WebGpuRegistrationName, libraryPath);
+                    found = [.. env.GetEpDevices().Where(device => string.Equals(device.EpName, WebGpuEpName, StringComparison.OrdinalIgnoreCase))];
+                    if (found.Count == 0) {
+                        Log.Warning("WebGPU runner loaded {Library} but it reported no devices.", libraryPath);
+                        return false;
+                    }
                 }
                 webGpuDevices = found;
                 Log.Information("WebGPU runner is ready with {Count} device(s).", found.Count);
@@ -371,8 +374,16 @@ namespace OpenUtau.Core {
             return webGpuDevices[index];
         }
 
-        private static SessionOptions getOnnxSessionOptions() {
-            SessionOptions options = new SessionOptions();
+        private static SessionOptions getBaseSessionOptions(bool allowSpinning) {
+            var options = new SessionOptions();
+            if (!allowSpinning) {
+                options.AddSessionConfigEntry("session.intra_op.allow_spinning", "0");
+            }
+            return options;
+        }
+
+        private static SessionOptions getOnnxSessionOptions(bool allowSpinning) {
+            SessionOptions options = getBaseSessionOptions(allowSpinning);
             string runner = getRunner();
             switch (runner) {
                 case "DirectML":
@@ -424,9 +435,10 @@ namespace OpenUtau.Core {
             return modelPath;
         }
 
-        public static InferenceSession getInferenceSession(byte[] model, OnnxRunnerChoice runnerChoice = OnnxRunnerChoice.Default) {
+        public static InferenceSession getInferenceSession(byte[] model, OnnxRunnerChoice runnerChoice = OnnxRunnerChoice.Default, bool allowSpinning = false) {
             if (runnerChoice == OnnxRunnerChoice.CPU) {
-                return new InferenceSession(model);
+                using var cpuOptions = getBaseSessionOptions(allowSpinning);
+                return new InferenceSession(model, cpuOptions);
             }
             // The usings hold the SessionOptions alive across the native session creation: the
             // binding passes options.Handle as a raw pointer and never looks at options again,
@@ -434,24 +446,31 @@ namespace OpenUtau.Core {
             // while the native call is still running.
             return createSession(
                 () => {
-                    using var options = getOnnxSessionOptions();
+                    using var options = getOnnxSessionOptions(allowSpinning);
                     return IsCudaRunner()
                         ? new InferenceSession(getCachedModelPath(model), options)
                         : new InferenceSession(model, options);
                 },
-                () => new InferenceSession(model));
+                () => {
+                    using var options = getBaseSessionOptions(allowSpinning);
+                    return new InferenceSession(model, options);
+                });
         }
 
-        public static InferenceSession getInferenceSession(string modelPath, OnnxRunnerChoice runnerChoice = OnnxRunnerChoice.Default) {
+        public static InferenceSession getInferenceSession(string modelPath, OnnxRunnerChoice runnerChoice = OnnxRunnerChoice.Default, bool allowSpinning = false) {
             if (runnerChoice == OnnxRunnerChoice.CPU) {
-                return new InferenceSession(modelPath);
+                using var cpuOptions = getBaseSessionOptions(allowSpinning);
+                return new InferenceSession(modelPath, cpuOptions);
             }
             return createSession(
                 () => {
-                    using var options = getOnnxSessionOptions();
+                    using var options = getOnnxSessionOptions(allowSpinning);
                     return new InferenceSession(modelPath, options);
                 },
-                () => new InferenceSession(modelPath));
+                () => {
+                    using var options = getBaseSessionOptions(allowSpinning);
+                    return new InferenceSession(modelPath, options);
+                });
         }
 
         public static void VerifyInputNames(InferenceSession session, IEnumerable<NamedOnnxValue> inputs) {

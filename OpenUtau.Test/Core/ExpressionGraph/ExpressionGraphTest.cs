@@ -257,7 +257,7 @@ namespace OpenUtau.Core.ExpressionGraph {
                 positionMs = phrase.positionMs,
                 estimatedLengthMs = phrase.durationMs + phrase.leadingMs,
             };
-            public Task<RenderResult> Render(RenderPhrase phrase, Progress progress, int trackNo,
+            public RenderResult Render(RenderPhrase phrase, Progress progress, int trackNo,
                     System.Threading.CancellationTokenSource cancellation, bool isPreRender = false,
                     RenderPhraseEvents? renderEvents = null) => throw new NotImplementedException();
             public RenderPitchResult LoadRenderedPitch(RenderPhrase phrase) => null;
@@ -917,11 +917,11 @@ namespace OpenUtau.Core.ExpressionGraph {
             draft.Remove("g");
             var remove = new SetExpressionGraphsCommand(project, draft.ToState());
             Assert.Equal(Pipeline.ImpactKind.Project, remove.Impact.Kind);
-            remove.Execute();
+            var step = OpenUtau.Test.Core.TestCommandRunner.Apply(project, remove);
             Assert.Null(project.expressionGraphs);
             Assert.Null(project.defaultExpressionGraphs);
             Assert.Null(track.ExpressionGraph);
-            remove.Unexecute();
+            OpenUtau.Test.Core.TestCommandRunner.Revert(project, step);
             Assert.Equal("g", project.expressionGraphs!.Single().id);
             Assert.Equal("g", project.defaultExpressionGraphs![Renderer]);
             Assert.Equal("g", track.ExpressionGraph);

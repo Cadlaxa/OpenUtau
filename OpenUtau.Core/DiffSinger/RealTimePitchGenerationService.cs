@@ -131,22 +131,29 @@ namespace OpenUtau.Core.DiffSinger {
                 debounceTokens[part] = cts;
             }
             var token = cts.Token;
-            _ = Task.Run(async () => {
-                try {
-                    await Task.Delay(delayMs, token).ConfigureAwait(false);
-                } catch (TaskCanceledException) {
-                    return;
+            _ = SchedulePartAsync(part, cts, token, delayMs);
+        }
+
+        async Task SchedulePartAsync(UVoicePart part, CancellationTokenSource cts, CancellationToken token, int delayMs) {
+            try {
+                await Task.Delay(delayMs, token).ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+                return;
+            }
+            if (token.IsCancellationRequested) {
+                return;
+            }
+            lock (scheduleLock) {
+                if (debounceTokens.TryGetValue(part, out var current) && current == cts) {
+                    debounceTokens.Remove(part);
                 }
-                if (token.IsCancellationRequested) {
-                    return;
-                }
-                lock (scheduleLock) {
-                    if (debounceTokens.TryGetValue(part, out var current) && current == cts) {
-                        debounceTokens.Remove(part);
-                    }
-                }
-                RunForPart(part, token);
-            });
+            }
+            try {
+                await Execution.AppSession.Current.Lanes.Inference
+                    .RunAsync(() => RunForPart(part, token), token)
+                    .ConfigureAwait(false);
+            } catch (OperationCanceledException) {
+            }
         }
 
         void RunForPart(UVoicePart part, CancellationToken cancellationToken) {
@@ -155,7 +162,7 @@ namespace OpenUtau.Core.DiffSinger {
             }
             var settings = GetSettings();
             var project = DocManager.Inst.Project;
-            if (!project.parts.Contains(part) || !IsDiffSingerPart(part)) {
+            if (!IsDiffSingerPartInProject(project, part)) {
                 return;
             }
             List<UNote> affectedNotes;
@@ -185,14 +192,39 @@ namespace OpenUtau.Core.DiffSinger {
             }
         }
 
-        static bool IsDiffSingerPart(UVoicePart part) {
-            if (part == null || part.trackNo < 0 || part.trackNo >= DocManager.Inst.Project.tracks.Count) {
+        static bool IsDiffSingerPartInProject(UProject project, UVoicePart part) {
+            if (part == null) {
                 return false;
             }
-            var renderer = DocManager.Inst.Project.tracks[part.trackNo].RendererSettings.Renderer;
-            return renderer != null
-                && renderer.SupportsRenderPitch
-                && renderer.SingerType == USingerType.DiffSinger;
+            if (Execution.AppSession.Current.DocStore.TryGetForProject(project, out var doc)) {
+                if (!doc.TryGetPart(part.Id, out var partDoc) ||
+                    doc.GetTrackByNo(partDoc.TrackNo) is not { } trackDoc) {
+                    return false;
+                }
+                return string.IsNullOrEmpty(trackDoc.RendererSettings.Renderer) ||
+                    trackDoc.RendererSettings.Renderer == Render.Renderers.DIFFSINGER;
+            }
+            return project.parts.Contains(part) && IsDiffSingerPart(part);
+        }
+
+        static bool IsDiffSingerPart(UVoicePart part) {
+            if (part == null) {
+                return false;
+            }
+            var doc = DocManager.Inst.ProjectDoc;
+            if (doc.TryGetPart(part.Id, out var partDoc) && doc.GetTrackByNo(partDoc.TrackNo) is { } trackDoc) {
+                var rendererName = trackDoc.RendererSettings.Renderer;
+                if (string.IsNullOrEmpty(rendererName)) {
+                    return !string.IsNullOrEmpty(trackDoc.SingerId)
+                        && Execution.AppSession.Current.Singers.TryGet(trackDoc.SingerId, out var singerSnap)
+                        && singerSnap.SingerType == USingerType.DiffSinger;
+                }
+                var renderer = Render.Renderers.GetOrCreate(rendererName);
+                return renderer != null
+                    && renderer.SupportsRenderPitch
+                    && renderer.SingerType == USingerType.DiffSinger;
+            }
+            return false;
         }
     }
 }

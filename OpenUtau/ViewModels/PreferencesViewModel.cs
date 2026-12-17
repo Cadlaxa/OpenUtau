@@ -154,6 +154,7 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public partial bool RememberUst { get; set; }
         [Reactive] public partial bool RememberVsqx { get; set; }
         [Reactive] public partial bool Wayland { get; set; }
+        public bool CanWayland { get; set; }
         public string WinePath => Preferences.Default.WinePath;
         [Reactive] public partial bool DefaultSnapCurve { get; set; }
 
@@ -271,6 +272,7 @@ namespace OpenUtau.App.ViewModels {
             DefaultSnapCurve = Preferences.Default.DefaultSnapCurve;
             ClearCacheOnQuit = Preferences.Default.ClearCacheOnQuit;
             Wayland = Preferences.Default.UseWayland;
+            CanWayland = Preferences.CheckForWayland();
 
             MessageBus.Current.Listen<ThemeEditorStateChangedEvent>()
                 .Subscribe(_ => this.RaisePropertyChanged(nameof(IsThemeEditorOpen)));
@@ -480,7 +482,10 @@ namespace OpenUtau.App.ViewModels {
             PersistOn(this.WhenAnyValue(vm => vm.OtoEditor),
                 index => Preferences.Default.OtoEditor = index);
             PersistOn(this.WhenAnyValue(vm => vm.NumRenderThreads),
-                index => Preferences.Default.NumRenderThreads = index);
+                index => {
+                    Preferences.Default.NumRenderThreads = index;
+                    Core.Execution.AppSession.Current.Lanes.SetCpuRenderConcurrency(index);
+                });
             PersistOn(this.WhenAnyValue(vm => vm.DefaultRenderer),
                 index => Preferences.Default.DefaultRenderer = index);
             PersistOn(this.WhenAnyValue(vm => vm.OnnxRunner),

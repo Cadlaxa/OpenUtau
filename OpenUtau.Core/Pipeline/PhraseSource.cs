@@ -396,11 +396,10 @@ namespace OpenUtau.Core.Pipeline {
     /// <summary>
     /// Everything the phrase build reads, copied off the live document on the
     /// UI thread. The builder consumes it on a background thread and never
-    /// touches the document; the document keeps its back-reference slot
-    /// (<see cref="UVoicePart.renderPhrases"/>) filled from the result.
+    /// touches the document; results are published to <see cref="WorkGraph.WorkGraphEngine"/>.
     /// </summary>
     public sealed class PhraseSource {
-        public readonly PartId PartId;
+        public readonly Guid PartId;
         public readonly DocRevision Revision;
         /// <summary>Monotonic per-part build generation; stale results are dropped.</summary>
         public readonly long Generation;
@@ -446,7 +445,7 @@ namespace OpenUtau.Core.Pipeline {
         internal readonly Lazy<int[][]> PhraseNoteIndex;
 
         internal PhraseSource(
-                PartId partId, DocRevision revision, long generation,
+                Guid partId, DocRevision revision, long generation,
                 UProject project, UTrack track, UVoicePart part,
                 List<UPhoneme> phonemes, (int Start, int End)[] groups) {
             PartId = partId;

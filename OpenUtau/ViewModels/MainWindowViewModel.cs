@@ -61,7 +61,7 @@ namespace OpenUtau.App.ViewModels {
     public partial class MainWindowViewModel : ViewModelBase, ICmdSubscriber {
         public string Title => !ProjectSaved
             ? $"{AppVersion}"
-            : $"{(DocManager.Inst.ChangesSaved ? "" : "*")}{AppVersion} [{DocManager.Inst.Project.FilePath}]";
+            : $"{(DocManager.Inst.ChangesSaved ? "" : "*")}{AppVersion} [{DocManager.Inst.ProjectDoc.FilePath}]";
         public double Width => Preferences.Default.MainWindowSize.Width;
         public double Height => Preferences.Default.MainWindowSize.Height;
 
@@ -88,7 +88,7 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public partial bool HasWarnings { get; set; }
 
         [Reactive] public partial string ClearCacheHeader { get; set; }
-        public bool ProjectSaved => !string.IsNullOrEmpty(DocManager.Inst.Project.FilePath) && DocManager.Inst.Project.Saved;
+        public bool ProjectSaved => !string.IsNullOrEmpty(DocManager.Inst.ProjectDoc.FilePath) && DocManager.Inst.ProjectDoc.Saved;
         public string AppVersion {
             get {
                 Version? version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
@@ -232,10 +232,7 @@ namespace OpenUtau.App.ViewModels {
             var defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustx");
             if (File.Exists(defaultTemplate)) {
                 try {
-                    OpenProject(new[] { defaultTemplate });
-                    DocManager.Inst.Project.Saved = false;
-                    DocManager.Inst.Project.FilePath = string.Empty;
-                    this.RaisePropertyChanged(nameof(Title));
+                    OpenTemplateProject(defaultTemplate);
                     return;
                 } catch (Exception e) {
                     var customEx = new MessageCustomizableException("Failed to load default template", "<translate:errors.failed.load>: default template", e);
@@ -243,6 +240,18 @@ namespace OpenUtau.App.ViewModels {
                 }
             }
             DocManager.Inst.ExecuteCmd(new LoadProjectNotification(Core.Format.Ustx.Create()));
+            DocManager.Inst.Recovered = false;
+        }
+
+        private void OpenTemplateProject(string file) {
+            DocManager.Inst.ExecuteCmd(new LoadingNotification(typeof(MainWindow), true, "project"));
+            try {
+                Core.Format.Formats.LoadTemplate(file);
+                DocManager.Inst.ExecuteCmd(new VoiceColorRemappingNotification(-1, true));
+                this.RaisePropertyChanged(nameof(Title));
+            } finally {
+                DocManager.Inst.ExecuteCmd(new LoadingNotification(typeof(MainWindow), false, "project"));
+            }
             DocManager.Inst.Recovered = false;
         }
 
@@ -276,23 +285,21 @@ namespace OpenUtau.App.ViewModels {
 
         public void OpenTemplate(string file) {
             try {
-                OpenProject(new string[] { file });
+                OpenTemplateProject(file);
                 Page = 1;
-                DocManager.Inst.Project.Saved = false;
-                DocManager.Inst.Project.FilePath = string.Empty;
-                this.RaisePropertyChanged(nameof(Title));
             } catch (Exception e) {
                 var customEx = new MessageCustomizableException("Failed to open template", "<translate:errors.failed.openfile>: project template", e);
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
             }
         }
 
-        public void SaveProject(string file = "") {
+        public async Task<bool> SaveProjectAsync(string file = "") {
             if (file == null) {
-                return;
+                return false;
             }
-            DocManager.Inst.ExecuteCmd(new SaveProjectNotification(file));
+            bool saved = await DocManager.Inst.SaveProjectAsync(file);
             this.RaisePropertyChanged(nameof(Title));
+            return saved;
         }
 
         public void ImportTracks(UProject[] loadedProjects, bool importTempo){

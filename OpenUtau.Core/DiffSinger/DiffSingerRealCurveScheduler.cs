@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenUtau.Core.Execution;
 using OpenUtau.Core.Render;
 using OpenUtau.Core.Ustx;
 using Serilog;
@@ -50,15 +51,18 @@ namespace OpenUtau.Core.DiffSinger {
                 }
                 pending[part] = cancellation;
             }
-            _ = Task.Run(() => RefreshAsync(project, part, cancellation));
+            _ = RefreshAsync(project, part, cancellation);
         }
 
         static async Task RefreshAsync(UProject project, UVoicePart part, CancellationTokenSource cancellation) {
+            var ct = cancellation.Token;
             try {
-                await Task.Delay(DebounceMs, cancellation.Token);
-                var updates = LoadPartUpdates(project, part, cancellation.Token);
-                if (updates.Count > 0 && !cancellation.IsCancellationRequested) {
-                    DocManager.Inst.ExecuteCmd(new RealCurvesUpdatedNotification(part, updates));
+                await Task.Delay(DebounceMs, ct).ConfigureAwait(false);
+                var updates = await AppSession.Current.Lanes.Inference
+                    .RunAsync(() => LoadPartUpdates(project, part, ct), ct)
+                    .ConfigureAwait(false);
+                if (updates.Count > 0 && !ct.IsCancellationRequested) {
+                    DocManager.Inst.Post(new RealCurvesUpdatedNotification(part, updates));
                 }
             } catch (OperationCanceledException) {
             } catch (Exception e) {
@@ -78,14 +82,25 @@ namespace OpenUtau.Core.DiffSinger {
             UVoicePart part,
             CancellationToken cancellationToken) {
             RenderPhrase[] phrases;
-            lock (project) {
-                if (!project.parts.Contains(part) ||
-                    part.trackNo < 0 ||
-                    part.trackNo >= project.tracks.Count ||
-                    project.tracks[part.trackNo].RendererSettings.Renderer is not DiffSingerRenderer) {
+            if (AppSession.Current.DocStore.TryGetForProject(project, out var doc)) {
+                if (!doc.TryGetPart(part.Id, out var partDoc) ||
+                    doc.GetTrackByNo(partDoc.TrackNo) == null) {
                     return Array.Empty<RealCurveUpdate>();
                 }
-                phrases = part.renderPhrases.ToArray();
+                phrases = AppSession.Current.WorkGraph.GetRenderPhrases(part).ToArray();
+                if (!phrases.Any(p => p.renderer is DiffSingerRenderer)) {
+                    return Array.Empty<RealCurveUpdate>();
+                }
+            } else {
+                lock (project) {
+                    if (!project.parts.Contains(part) ||
+                        part.trackNo < 0 ||
+                        part.trackNo >= project.tracks.Count ||
+                        project.tracks[part.trackNo].RendererSettings.Renderer is not DiffSingerRenderer) {
+                        return Array.Empty<RealCurveUpdate>();
+                    }
+                    phrases = AppSession.Current.WorkGraph.GetRenderPhrases(part).ToArray();
+                }
             }
             if (phrases.Length == 0) {
                 return Array.Empty<RealCurveUpdate>();

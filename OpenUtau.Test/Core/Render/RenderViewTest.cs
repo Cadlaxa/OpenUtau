@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using OpenUtau.Core.Execution;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using Xunit;
@@ -73,7 +74,8 @@ namespace OpenUtau.Core.Render {
         }
 
         private static void Group(UProject project, UTrack track, UVoicePart part) {
-            part.renderPhrases.AddRange(RenderPhrase.FromPart(project, track, part));
+            AppSession.Current.WorkGraph.PublishRenderPhrases(
+                part.Id, System.Collections.Immutable.ImmutableArray.CreateRange(RenderPhrase.FromPart(project, track, part)));
         }
 
         private readonly MixPlanner planner = new MixPlanner();
@@ -91,12 +93,14 @@ namespace OpenUtau.Core.Render {
             AddNote(project, project.tracks[0], part, 0, 240, 60);
             AddNote(project, project.tracks[0], part, 480, 240, 72);
             Group(project, project.tracks[0], part);
-            Assert.Equal(2, part.renderPhrases.Count);
+            Assert.Equal(2, AppSession.Current.WorkGraph.GetRenderPhrases(part).Count);
         }
 
         public void Dispose() {
+            AppSession.Current.WorkGraph.ClearRenderPhrases(part.Id);
             view.ForgetAll();
             view.SetPlannerForTest(null);
+            ThreadGuard.SetUiThread(null);
         }
 
         // The coalesced delivery rebuilds the cached projections; wait for it.
@@ -106,9 +110,9 @@ namespace OpenUtau.Core.Render {
         }
 
         private static void WaitFor(Func<bool> condition, int timeoutMs = 2000) {
-            var deadline = Environment.TickCount + timeoutMs;
+            var deadline = Environment.TickCount64 + timeoutMs;
             while (!condition()) {
-                if (Environment.TickCount > deadline) {
+                if (Environment.TickCount64 > deadline) {
                     throw new TimeoutException("render view delivery did not arrive");
                 }
                 Thread.Sleep(5);
@@ -122,15 +126,16 @@ namespace OpenUtau.Core.Render {
             Assert.Equal(2, proj.Phrases.Count);
             Assert.All(proj.Phrases, v => Assert.False(v.Rendered));
 
-            planner.RegisterPcm(part, part.renderPhrases[0].hash, 0, 100, 1, new float[] { 1 });
+            var phrases = AppSession.Current.WorkGraph.GetRenderPhrases(part);
+            planner.RegisterPcm(part, phrases[0].hash, 0, 100, 1, new float[] { 1 });
             Deliver(proj);
             proj = view.Current(part);
             Assert.False(proj.Ready);
             Assert.Equal(1, proj.Phrases.Count(v => v.Rendered));
             // The layout is the phrase's precomputed range, not the store's.
-            Assert.Equal(part.renderPhrases[0].Layout, proj.Phrases[0].Layout);
+            Assert.Equal(phrases[0].Layout, proj.Phrases[0].Layout);
 
-            planner.RegisterPcm(part, part.renderPhrases[1].hash, 0, 100, 1, new float[] { 2 });
+            planner.RegisterPcm(part, phrases[1].hash, 0, 100, 1, new float[] { 2 });
             Deliver(proj);
             proj = view.Current(part);
             Assert.True(proj.Ready);
@@ -139,14 +144,15 @@ namespace OpenUtau.Core.Render {
 
         [Fact]
         public void ProjectionFollowsTheDocumentNotTheStore() {
-            planner.RegisterPcm(part, part.renderPhrases[0].hash, 0, 100, 1, new float[] { 1 });
+            var phrases = AppSession.Current.WorkGraph.GetRenderPhrases(part);
+            planner.RegisterPcm(part, phrases[0].hash, 0, 100, 1, new float[] { 1 });
             Deliver(view.Current(part));
             Assert.Single(view.Current(part).Phrases, v => v.Rendered);
 
             // An edit replaces the phrase set: the stale hash no longer counts.
             part.notes.Clear();
             part.phonemes.Clear();
-            part.renderPhrases.Clear();
+            AppSession.Current.WorkGraph.ClearRenderPhrases(part.Id);
             AddNote(project, project.tracks[0], part, 0, 480, 84);
             Group(project, project.tracks[0], part);
 

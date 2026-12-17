@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using OpenUtau.Api;
 using OpenUtau.Core.Render;
@@ -12,15 +13,17 @@ using YamlDotNet.Serialization;
 
 namespace OpenUtau.Core.Ustx {
     public abstract class UPart {
+        private Guid id = Guid.NewGuid();
+        /// <summary>Stable UUID for this part, saved in the .ustx file.</summary>
+        [YamlMember(Order = -1)]
+        public Guid Id {
+            get => id;
+            set => id = value == Guid.Empty ? Guid.NewGuid() : value;
+        }
         public string name = "New Part";
         public string comment = string.Empty;
         public int trackNo;
         public int position = 0;
-
-        /// <summary>
-        /// Stable identity that survives clone / cut-paste / reload.
-        /// </summary>
-        [YamlIgnore] public Pipeline.PartId Id { get; internal set; } = Pipeline.PartId.New();
 
         [YamlIgnore] public virtual string DisplayName { get; }
         [YamlIgnore] public virtual int Duration { set; get; }
@@ -51,10 +54,8 @@ namespace OpenUtau.Core.Ustx {
 
         [YamlIgnore] public List<UPhoneme> phonemes = new List<UPhoneme>();
         [YamlIgnore] public int phonemesRevision = 0;
-        [YamlIgnore] public List<RenderPhrase> renderPhrases = new List<RenderPhrase>();
 
         [YamlIgnore] private PhonemizerResponse phonemizerResponse;
-        [YamlIgnore] private Dictionary<string, Phonemizer> overridePhonemizers = new Dictionary<string, Phonemizer>();
         [YamlIgnore] private long notesTimestamp;
         [YamlIgnore] private long phonemesTimestamp;
 
@@ -142,7 +143,7 @@ namespace OpenUtau.Core.Ustx {
         /// Drops the phonemizers made for notes' phonemizer overrides, so the next validate makes new ones.
         /// </summary>
         internal void ResetOverridePhonemizers() {
-            overridePhonemizers.Clear();
+            Execution.AppSession.Current.WorkGraph.ResetOverridePhonemizers(Id);
         }
 
         public override void Validate(ValidateOptions options, UProject project, UTrack track) {
@@ -170,9 +171,7 @@ namespace OpenUtau.Core.Ustx {
             if (!options.SkipPhonemizer) {
                 var noteIndexes = new List<int>();
                 var groups = new List<Phonemizer.Note[]>();
-                
-                var trackPhonemizers = new List<Phonemizer> { track.Phonemizer };
-                var notePhonemizerIndices = new List<int>();
+                var notePhonemizerOverrides = new List<string?>();
 
                 int noteIndex = 0;
                 foreach (var note in notes) {
@@ -188,28 +187,7 @@ namespace OpenUtau.Core.Ustx {
                     }
                     groups.Add(group.Select(e => e.ToPhonemizerNote(track, this)).ToArray());
                     noteIndexes.Add(noteIndex);
-
-                    int pIndex = 0;
-                    if (!string.IsNullOrEmpty(note.PhonemizerOverride)) {
-                        pIndex = trackPhonemizers.FindIndex(p => p != null && p.Name == note.PhonemizerOverride);
-                        if (pIndex == -1) {
-                            if (!overridePhonemizers.TryGetValue(note.PhonemizerOverride, out var newPhonemizer)) {
-                                var factory = PhonemizerFactory.GetAll().FirstOrDefault(f => f.name == note.PhonemizerOverride);
-                                newPhonemizer = factory?.Create();
-                                if (newPhonemizer != null) {
-                                    overridePhonemizers[note.PhonemizerOverride] = newPhonemizer;
-                                }
-                            }
-                            
-                            if (newPhonemizer != null) {
-                                trackPhonemizers.Add(newPhonemizer);
-                                pIndex = trackPhonemizers.Count - 1;
-                            } else {
-                                pIndex = 0;
-                            }
-                        }
-                    }
-                    notePhonemizerIndices.Add(pIndex);
+                    notePhonemizerOverrides.Add(string.IsNullOrEmpty(note.PhonemizerOverride) ? null : note.PhonemizerOverride);
                     noteIndex++;
                 }
 
@@ -219,69 +197,63 @@ namespace OpenUtau.Core.Ustx {
                     timestamp = DateTime.Now.ToFileTimeUtc(),
                     noteIndexes = noteIndexes.ToArray(),
                     notes = groups.ToArray(),
-                    
-                    // NEW: Feed the runner our multi-phonemizer data instead of a single phonemizer
-                    phonemizers = trackPhonemizers.ToArray(),
-                    notePhonemizerIndices = notePhonemizerIndices.ToArray(),
-                    
+                    trackPhonemizer = track.Phonemizer,
+                    notePhonemizerOverrides = notePhonemizerOverrides.ToArray(),
                     timeAxis = project.timeAxis.Clone(),
                 };
                 notesTimestamp = request.timestamp;
-                DocManager.Inst.PhonemizerRunner?.Push(request);
+                Execution.AppSession.Current.WorkGraph.SchedulePhonemize(request, ApplyPhonemizerResponse);
             }
-            lock (this) {
-                if (phonemizerResponse != null) {
-                    var resp = phonemizerResponse;
-                    if (resp.timestamp == notesTimestamp) {
-                        phonemes.Clear();
-                        foreach (var note in notes) {
-                            note.phonemizerExpressions.Clear();
-                        }
+            var resp = Interlocked.Exchange(ref phonemizerResponse, null);
+            if (resp != null) {
+                if (resp.timestamp == notesTimestamp) {
+                    phonemes.Clear();
+                    foreach (var note in notes) {
+                        note.phonemizerExpressions.Clear();
+                    }
 
-                        // Duplicate indexes only matter per note; a set keeps this linear
-                        // instead of rescanning every phoneme added so far.
-                        var seenIndexes = new HashSet<(UNote, int)>();
-                        for (int i = 0; i < resp.phonemes.Length; ++i) {
-                            var indexes = new List<int>();
-                            var note = notes.ElementAtOrDefault(resp.noteIndexes[i]);
-                            for (int j = 0; j < resp.phonemes[i].Length; ++j) {
-                                var phoneme = new UPhoneme() {
-                                    rawPosition = resp.phonemes[i][j].position - position,
-                                    rawPhoneme = resp.phonemes[i][j].phoneme,
-                                    index = resp.phonemes[i][j].index ?? j,
-                                    Parent = note,
-                                    ErrorException = resp.phonemes[i][j].error
-                                };
-                                // Check for duplicate indexes
-                                if (!seenIndexes.Add((phoneme.Parent, phoneme.index))) {
-                                    try {
-                                        throw new ArgumentException("Duplicate phoneme index.");
-                                    } catch (Exception e) {
-                                        DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e));
-                                        continue;
-                                    }
-                                }
-                                phonemes.Add(phoneme);
-                                indexes.Add(phoneme.index);
-                                if (resp.phonemes[i][j].expressions != null && resp.phonemes[i][j].expressions.Any()) {
-                                    resp.phonemes[i][j].expressions.ForEach(exp => {
-                                        if (track.TryGetExpDescriptor(project, exp.abbr, out var descriptor)) {
-                                            if (descriptor.type != UExpressionType.Curve && descriptor.min <= exp.value && exp.value <= descriptor.max) {
-                                                note.phonemizerExpressions.Add(new UExpression(descriptor) {
-                                                    index = phoneme.index,
-                                                    value = exp.value
-                                                });
-                                            }
-                                        }
-                                    });
+                    // Duplicate indexes only matter per note; a set keeps this linear
+                    // instead of rescanning every phoneme added so far.
+                    var seenIndexes = new HashSet<(UNote, int)>();
+                    for (int i = 0; i < resp.phonemes.Length; ++i) {
+                        var indexes = new List<int>();
+                        var note = notes.ElementAtOrDefault(resp.noteIndexes[i]);
+                        for (int j = 0; j < resp.phonemes[i].Length; ++j) {
+                            var phoneme = new UPhoneme() {
+                                rawPosition = resp.phonemes[i][j].position - position,
+                                rawPhoneme = resp.phonemes[i][j].phoneme,
+                                index = resp.phonemes[i][j].index ?? j,
+                                Parent = note,
+                                ErrorException = resp.phonemes[i][j].error
+                            };
+                            // Check for duplicate indexes
+                            if (!seenIndexes.Add((phoneme.Parent, phoneme.index))) {
+                                try {
+                                    throw new ArgumentException("Duplicate phoneme index.");
+                                } catch (Exception e) {
+                                    DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e));
+                                    continue;
                                 }
                             }
-                            indexes.Sort();
-                            note.phonemeIndexes = indexes.ToArray();
+                            phonemes.Add(phoneme);
+                            indexes.Add(phoneme.index);
+                            if (resp.phonemes[i][j].expressions != null && resp.phonemes[i][j].expressions.Any()) {
+                                resp.phonemes[i][j].expressions.ForEach(exp => {
+                                    if (track.TryGetExpDescriptor(project, exp.abbr, out var descriptor)) {
+                                        if (descriptor.type != UExpressionType.Curve && descriptor.min <= exp.value && exp.value <= descriptor.max) {
+                                            note.phonemizerExpressions.Add(new UExpression(descriptor) {
+                                                index = phoneme.index,
+                                                value = exp.value
+                                            });
+                                        }
+                                    }
+                                });
+                            }
                         }
-                        phonemesTimestamp = resp.timestamp;
+                        indexes.Sort();
+                        note.phonemeIndexes = indexes.ToArray();
                     }
-                    phonemizerResponse = null;
+                    phonemesTimestamp = resp.timestamp;
                 }
             }
             if (!options.SkipPhoneme) {
@@ -345,56 +317,74 @@ namespace OpenUtau.Core.Ustx {
                     }
                     phoneme.Validate(options, project, track, this, note);
                 }
+                PublishLivePhonemes();
             }
         // Snapshot on the UI thread; the heavy phrase build runs off-thread
-        // and fills renderPhrases when it lands.
+        // and publishes into WorkGraphEngine when it lands.
             if (!PhonemesUpToDate) {
-                lock (this) {
-                    renderPhrases.Clear();
-                }
+                ClearLivePhrases();
                 return;
             }
-            long generation = ++phraseGeneration;
+            long generation = Execution.AppSession.Current.NextPhraseGeneration();
+            Volatile.Write(ref phraseGeneration, generation);
             var source = Pipeline.PhraseSource.FromPart(project, track, this, generation);
             if (source == null) {
-                lock (this) {
-                    renderPhrases.Clear();
-                }
+                ClearLivePhrases();
                 return;
             }
             Pipeline.DocumentSnapshotStore.Inst.SetPart(this, source);
             phraseGate.MarkPending(generation);
-            var builder = Pipeline.PhraseSourceBuilder.Current;
-            if (builder != null && builder.Push(source, this)) {
+            if (Execution.AppSession.Current.WorkGraph.SchedulePhraseBuild(source, ApplyPhraseBuildOnUi)) {
                 return;
             }
-            // No worker (test hosts): build inline.
+            // No background DocWorker (headless unit tests): build inline.
             try {
                 ApplyPhraseSourceResult(source, source.BuildPhrases());
             } catch (Exception e) {
                 Log.Error(e, "Failed to build phrase source {part}", Id);
-                lock (this) {
-                    renderPhrases.Clear();
-                }
-                phraseGate.MarkCompleted(generation);
+                ApplyPhraseSourceResult(source, null);
             }
         }
 
-        internal void ApplyPhraseSourceResult(Pipeline.PhraseSource source, RenderPhrase[] phrases) {
-            bool applied;
-            lock (this) {
-                applied = source.Generation > phraseAppliedGeneration;
-                if (applied) {
-                    phraseAppliedGeneration = source.Generation;
-                    renderPhrases.Clear();
-                    renderPhrases.AddRange(phrases);
-                }
+        private void PublishLivePhonemes() {
+            Execution.AppSession.Current.WorkGraph.PublishLivePhonemes(
+                Id, WorkGraph.LivePhonemeSnapshot.FromPart(this));
+        }
+
+        private static void AdvanceMax(ref long target, long value) {
+            long current = Volatile.Read(ref target);
+            while (value > current && Interlocked.CompareExchange(ref target, value, current) != current) {
+                current = Volatile.Read(ref target);
             }
-            if (!applied) {
+        }
+
+        private void ClearLivePhrases() {
+            long gen = Execution.AppSession.Current.NextPhraseGeneration();
+            Volatile.Write(ref phraseGeneration, gen);
+            if (Execution.AppSession.Current.WorkGraph.TryPublishRenderPhrases(Id, gen, null, cancelPending: true)) {
+                AdvanceMax(ref phraseAppliedGeneration, gen);
+            }
+            phraseGate.MarkCompleted(gen);
+        }
+
+        private void ApplyPhraseBuildOnUi(Pipeline.PhraseSource source, RenderPhrase[]? phrases) {
+            if (DocManager.Inst.Project?.parts.Contains(this) != true) {
+                phraseGate.MarkCompleted(source.Generation);
                 return;
             }
+            ApplyPhraseSourceResult(source, phrases);
+        }
+
+        internal void ApplyPhraseSourceResult(Pipeline.PhraseSource source, RenderPhrase[]? phrases) {
+            System.Collections.Immutable.ImmutableArray<RenderPhrase>? array = phrases != null
+                ? System.Collections.Immutable.ImmutableArray.Create(phrases)
+                : null;
+            if (!Execution.AppSession.Current.WorkGraph.TryPublishRenderPhrases(Id, source.Generation, array, cancelPending: false)) {
+                return;
+            }
+            AdvanceMax(ref phraseAppliedGeneration, source.Generation);
             phraseGate.MarkCompleted(source.Generation);
-            if (DocManager.Inst.MainScheduler != null) {
+            if (DocManager.Inst.HasUiHost) {
                 RenderView.Inst.InvalidateAll();
             }
         }
@@ -404,29 +394,27 @@ namespace OpenUtau.Core.Ustx {
         /// be called while holding the project lock.
         /// </summary>
         internal bool WaitPhraseSource(TimeSpan timeout) {
-            return phraseGate.WaitFor(phraseGeneration, timeout);
+            return phraseGate.WaitFor(Volatile.Read(ref phraseGeneration), timeout);
         }
 
         internal void SetPhonemizerResponse(PhonemizerResponse response) {
-            lock (this) {
-                phonemizerResponse = response;
-            }
+            Volatile.Write(ref phonemizerResponse, response);
         }
 
-        internal RenderPartRequest GetRenderRequest() {
-            lock (this) {
-                return new RenderPartRequest() {
-                    part = this,
-                    timestamp = notesTimestamp,
-                    trackNo = trackNo,
-                    phrases = renderPhrases.ToArray(),
-                };
+        private static void ApplyPhonemizerResponse(PhonemizerResponse response) {
+            if (DocManager.Inst.Project.parts.Contains(response.part)) {
+                response.part.SetPhonemizerResponse(response);
             }
+            DocManager.Inst.Project.Validate(new ValidateOptions {
+                SkipTiming = true,
+                Part = response.part,
+                SkipPhonemizer = true,
+            });
+            DocManager.Inst.ExecuteCmd(new PhonemizedNotification(response.part));
         }
 
         public override UPart Clone() {
             return new UVoicePart() {
-                Id = Id,
                 name = name,
                 comment = comment,
                 trackNo = trackNo,
@@ -492,7 +480,6 @@ namespace OpenUtau.Core.Ustx {
 
         public override UPart Clone() {
             var part = new UWavePart() {
-                Id = Id,
                 _filePath = _filePath,
                 relativePath = relativePath,
                 skip = skip,
@@ -523,24 +510,18 @@ namespace OpenUtau.Core.Ustx {
                 }
             }
             UpdateDuration(project);
-            Peaks = Task.Run(() => {
-                var stopwatch = Stopwatch.StartNew();
-                using (var waveStream = Format.Wave.OpenFile(FilePath)) {
-                    var samples = Format.Wave.GetStereoSamples(waveStream);
+            var key = new WorkGraph.WavePartKey(FilePath ?? string.Empty, skip, trim, fadein, fadeout, fileDurationMs);
+            Peaks = Execution.AppSession.Current.Lanes.Io.RunAsync(() => {
+                var (data, samples) = WorkGraph.WaveLoadWorkUnit.Load(Id, FilePath, key);
+                if (!data.Missing && samples != null) {
                     lock (loadLockObj) {
-                        sampleRate = 44100; // GetStereoSamples resamples waveStream.
+                        sampleRate = data.SampleRate;
                         Samples = samples;
                     }
                 }
-                stopwatch.Stop();
-                Log.Information($"Loaded {FilePath} {stopwatch.Elapsed}");
-
-                stopwatch.Restart();
-                var peaks = new Format.WavePeaks(Samples, channels, sampleRate);
-                stopwatch.Stop();
-                Log.Information($"Built peaks {FilePath} {stopwatch.Elapsed}");
-                return peaks;
-            });
+                Execution.AppSession.Current.WorkGraph.PublishWaveData(data);
+                return data.Peaks;
+            }).AsTask();
         }
 
         public override void Validate(ValidateOptions options, UProject project, UTrack track) {
@@ -550,7 +531,8 @@ namespace OpenUtau.Core.Ustx {
         private void UpdateDuration(UProject project) {
             double fileStartMs = project.timeAxis.TickPosToMsPos(position - skip);
             int fileEnd = project.timeAxis.MsPosToTickPos(fileStartMs + fileDurationMs);
-            duration = fileEnd - trim - position;
+            int ticks = fileEnd - trim - position;
+            duration = ticks > 0 ? ticks : GetMinDurTick(project);
         }
 
         public override void BeforeSave(UProject project, UTrack track) {
