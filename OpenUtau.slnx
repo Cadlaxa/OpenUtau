@@ -31,6 +31,7 @@
   <Project Path="OpenUtau/OpenUtau.csproj">
     <BuildDependency Project="OpenUtau.Plugin.Builtin/OpenUtau.Plugin.Builtin.csproj" />
   </Project>
+  <Project Path="PROJECT-DIPHONE/PROJECT-DIPHONE.csproj" Id="adfc5471-d3d9-43d2-b5e5-05f0d677a1c0" />
   <Project Path="SEL ENGLISH/SEL ENG.csproj" />
   <Project Path="Spanish_CpV/Spanish_CpV.csproj" />
   <Project Path="ZH CpV/ZH CpV.csproj" />
