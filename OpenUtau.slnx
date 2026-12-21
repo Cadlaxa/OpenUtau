@@ -17,5 +17,6 @@
   <Project Path="OpenUtau/OpenUtau.csproj">
     <BuildDependency Project="OpenUtau.Plugin.Builtin/OpenUtau.Plugin.Builtin.csproj" />
   </Project>
+  <Project Path="PITD2PointsViceVersa/PITD-Points.csproj" />
   <Project Path="SingersExpression/SingersExpression.csproj" />
 </Solution>
