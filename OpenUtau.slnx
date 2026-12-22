@@ -13,6 +13,7 @@
   <Project Path="DS Floptropica Pack/DS Floptropica Pack.csproj" />
   <Project Path="EN TETO/EN TETO.csproj" />
   <Project Path="EN2JA+/EN2JA_plus.csproj" />
+  <Project Path="ENVCCVPlus/ENVCCVPlus.csproj" Id="fa42462a-2f5c-48c3-9f62-372dd63f0d96" />
   <Project Path="German_CpV/German_CpV.csproj" />
   <Project Path="IDN_CVVC/IDN_CVVC.csproj" />
   <Project Path="IDN_VCCV/IDN_VCCV.csproj" />
