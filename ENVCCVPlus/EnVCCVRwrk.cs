@@ -14,7 +14,7 @@ namespace OpenUtau.Plugin.Builtin {
     [Phonemizer("English VCCV Phonemizer", "EN VCCV+", "cubialpha & Mim", language: "EN")]
     // Reworked by cadlaxa for YAML-driven alias validation and reduced hardcoding
     public class ENVCCVRwrk : SyllableBasedPhonemizer {
-        protected override string YamlFileName => "envccv.yaml";
+        protected override string YamlFileName => "envccv_plus.yaml";
         protected override byte[] YamlTemplate => ENVCCVPlus.Resource.envccv;
         protected override string YamlVersion => "1.3";
 
@@ -1096,6 +1096,8 @@ namespace OpenUtau.Plugin.Builtin {
             currentAttr.consonantStretchRatio = Math.Pow(2.0, (100.0 - vel) / 100.0);
             return currentAttr;
         }
+
+        protected override bool NoGap => false;
 
         protected override double GetTransitionBasicLengthMs(string alias, int tone, PhonemeAttributes attr) {
             double otoLength = GetTransitionBasicLengthMsByOto(alias, tone, attr);

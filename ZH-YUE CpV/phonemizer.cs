@@ -20,7 +20,7 @@ namespace OpenUtau.Plugin.Builtin {
     public class CantoneseCpVPhonemizer : SyllableBasedPhonemizer {
         protected override string YamlFileName => "zh-yue-cPv.yaml";
         protected override byte[] YamlTemplate => ZH_YUE_CpV.Data.Resources.template;
-        protected override string YamlVersion => "1.2.1";
+        protected override string YamlVersion => "1.2.2";
         public CantoneseCpVPhonemizer() {
             this.vowels = new string[] {
                 // Single Vowels

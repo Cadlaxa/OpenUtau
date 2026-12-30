@@ -1,0 +1,131 @@
+version: 1.0
+isglides: false
+symbols:
+  #Sango312
+  - {symbol: a, type: vowel}
+  - {symbol: e, type: vowel}
+  - {symbol: i, type: vowel}
+  - {symbol: o, type: vowel}
+  - {symbol: u, type: vowel}
+  - {symbol: ah, type: vowel}
+  - {symbol: aw, type: vowel}
+  - {symbol: er, type: vowel}
+  - {symbol: ii, type: vowel}
+  - {symbol: oe, type: vowel}
+  - {symbol: uh, type: vowel}
+  - {symbol: uu, type: vowel}
+  - {symbol: cl, type: affricate}
+  - {symbol: jj, type: fricative}
+  - {symbol: rr, type: liquid}
+  - {symbol: thh, type: fricative}
+  - {symbol: scr, type: fricative}
+  - {symbol: st, type: fricative}
+  - {symbol: ts, type: affricate}
+  - {symbol: h, type: aspirate}
+  - {symbol: th, type: fricative}
+  - {symbol: thh, type: fricative}
+  - {symbol: bl, type: affricate}
+  - {symbol: br, type: affricate}
+  - {symbol: bw, type: affricate}
+  - {symbol: by, type: affricate}
+
+#Arpasing
+  - {symbol: aa, type: vowel}
+  - {symbol: ae, type: vowel}
+  - {symbol: ah, type: vowel}
+  - {symbol: ao, type: vowel}
+  - {symbol: aw, type: vowel}
+  - {symbol: ay, type: vowel}
+  - {symbol: ax, type: vowel}
+  - {symbol: b, type: stop}
+  - {symbol: ch, type: affricate}
+  - {symbol: d, type: stop}
+  - {symbol: dx, type: tap}
+  - {symbol: dh, type: fricative}
+  - {symbol: eh, type: vowel}
+  - {symbol: er, type: vowel}
+  - {symbol: ey, type: vowel}
+  - {symbol: f, type: fricative}
+  - {symbol: g, type: stop}
+  - {symbol: hh, type: aspirate}
+  - {symbol: ih, type: vowel}
+  - {symbol: iy, type: vowel}
+  - {symbol: jh, type: affricate}
+  - {symbol: k, type: stop}
+  - {symbol: c, type: stop}
+  - {symbol: l, type: liquid}
+  - {symbol: m, type: nasal}
+  - {symbol: n, type: nasal}
+  - {symbol: ng, type: nasal}
+  - {symbol: ow, type: vowel}
+  - {symbol: oy, type: vowel}
+  - {symbol: p, type: stop}
+  - {symbol: r, type: liquid}
+  - {symbol: s, type: fricative}
+  - {symbol: sh, type: fricative}
+  - {symbol: t, type: stop}
+  - {symbol: th, type: fricative}
+  - {symbol: uh, type: vowel}
+  - {symbol: uw, type: vowel}
+  - {symbol: v, type: fricative}
+  - {symbol: w, type: semivowel}
+  - {symbol: y, type: semivowel}
+  - {symbol: z, type: fricative}
+  - {symbol: zh, type: fricative}
+  - {symbol: oe1, type: semivowel}
+  - {symbol: i1, type: semivowel}
+  - {symbol: ah1, type: semivowel}
+  - {symbol: O, type: vowel}
+  - {symbol: "-", type: tail}
+  - {symbol: R, type: tail}
+
+replacements:
+  - {from: [hh], to: [h]}
+  - {from: [ng], to: [ng]}
+  - {from: [jh], to: [j]}
+  - {from: [dx], to: [d]}
+  - {from: [zh], to: [jj]}
+  - {from: ["fricative", k, r], to: ["fricative", c, r]}
+  - {from: [s, t], to: [st]}
+  - {from: [dh], to: [th]}
+  - {from: [th], to: [thh]}
+  - {from: [t, s], to: [ts]}
+  - {from: [aa], to: [a]}
+  - {from: [ae], to: [ah]}
+  - {from: [ae, "nasal!ng"], to: [e, ah1, "nasal!ng"]}
+  - {from: [ae, ng], to: [ah, ng]}
+  - {from: [ah], to: [uh]}
+  - {from: [ao], to: [O]}
+  - {from: [ao, "liquid"], to: [o, "liquid"]}
+  - {from: [aw], to: [ah, oe1]}
+  - {from: [ay], to: [a, i1]}
+  - {from: [ax], to: [uh]}
+  - {from: [eh], to: [e]}
+  - {from: [ey], to: [e, i1]}
+  - {from: [ih], to: [ii]}
+  - {from: [iy], to: [i]}
+  - {from: [ow], to: [oe]}
+  - {from: [oy], to: [o, i1]}
+  - {from: [uh], to: [uu]}
+  - {from: [uw], to: [u]}
+  - {from: [y], to: [y]}
+
+fallbacks:
+  #- {from: h, to: hh}
+  - {from: R, to: "-"}
+  - {from: oe1, to: oe}
+  - {from: i1, to: i}
+  - {from: ah1, to: ah}
+  - {from: r, to: er}
+  - {from: rr, to: [r, er]}
+  - {from: j, to: [d, b, ch]}
+  - {from: ng, to: n}
+  - {from: " w", to: "u"}
+  - {from: " y", to: "i"}
+  - {from: O, to: aw}
+
+entries:
+  - grapheme: openutau
+    phonemes: [ow, p, eh, n, w, uw, t, ah, w, uw]
+  - grapheme: hello
+    phonemes: [h, e, l, oe]

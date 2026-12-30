@@ -99,7 +99,7 @@ replacements:
   - {from: o, to: O}
   - {from: [o, "consonants=k,m,n,N,p,t,y"], to: [O, ":+consonants=k,m,n,N,p,t,y"]}
   - {from: [o, ng], to: [O, ":N"]}
-  - {from: [o, "vowel=i"], to: [O, ":+vowel=i"]}
+  - {from: [o, "vowel=i"], to: [O, ":y"]}
   - {from: [o, "u"], to: [o, ":u"]}
   # oe
   - {from: oe, to: "9"}
@@ -114,7 +114,8 @@ replacements:
   - {from: [u, "consonants=m,n,N,p,t,y"], to: [u, ":+consonants=m,n,N,p,t,y"]}
   - {from: [u, k], to: [U, ":k"]}
   - {from: [u, ng], to: [U, ":N"]}
-  - {from: [u, "vowel=u,i"], to: [u, ":+vowel=u,i"]}
+  - {from: [u, "vowel=u"], to: [u, ":+vowel=u"]}
+  - {from: [u, "vowel=i"], to: [u, ":y"]}
   - {from: w, to: w}
   - {from: yu, to: y}
   - {from: [y, u], to: y}
