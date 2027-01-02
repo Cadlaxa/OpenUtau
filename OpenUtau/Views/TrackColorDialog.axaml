@@ -5,33 +5,69 @@
         xmlns:vm="using:OpenUtau.App.ViewModels"
         xmlns:local="using:OpenUtau.App"
         x:DataType="vm:TrackColorViewModel"
-        mc:Ignorable="d" Width="450" Height="130"
+        mc:Ignorable="d" Width="450" Height="200"
         x:Class="OpenUtau.App.Views.TrackColorDialog" WindowStartupLocation="CenterOwner"
         Icon="/Assets/open-utau.ico"
         Title="{StaticResource tracks.trackcolor}"
         KeyDown="OnKeyDown">
+  <Window.Resources>
+    <SolidColorBrush x:Key="PreviewAccentColor" Color="{Binding AccentColor}" />
+    <SolidColorBrush x:Key="PreviewDarkColor" Color="{Binding DarkColor}" />
+    <SolidColorBrush x:Key="PreviewLightColor" Color="{Binding LightColor}" />
+    <SolidColorBrush x:Key="PreviewLightColorSemi" Color="{Binding LightColor}" Opacity="0.5"/>
+    <SolidColorBrush x:Key="PreviewCenterKey" Color="{Binding CenterKey}" />
+  </Window.Resources>
   <Grid RowDefinitions="*,50" >
-    <ListBox ItemsSource="{Binding TrackColors}" SelectedValue="{Binding SelectedColor}"
-             Grid.Row="0" VerticalAlignment="Center" Background="Transparent" Height="50" Margin="20,0">
-      <ListBox.ItemTemplate>
-        <DataTemplate>
-          <Border Background="{Binding AccentColor}" CornerRadius="2" Width="25"/>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-      <ListBox.ItemsPanel>
-        <ItemsPanelTemplate>
-          <UniformGrid Rows="2" />
-        </ItemsPanelTemplate>
-      </ListBox.ItemsPanel>
-      <ListBox.Styles>
-        <Style Selector="ListBoxItem" x:DataType="local:TrackColor">
-          <Setter Property="ToolTip.Tip" Value="{Binding Name}"/>
-        </Style>
-        <Style Selector="ListBoxItem:selected /template/ ContentPresenter" x:DataType="local:TrackColor">
-          <Setter Property="Background" Value="{Binding AccentColorLightSemi}"/>
-        </Style>
-      </ListBox.Styles>
-    </ListBox>
+    <StackPanel VerticalAlignment="Center" Spacing="10">
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <DropDownButton Padding="5" Background="Transparent">
+          <DropDownButton.Flyout>
+            <Flyout Placement="Bottom">
+              <ColorView Color="{Binding PickerColor}" ColorSpectrumShape="Ring"/>
+            </Flyout>
+          </DropDownButton.Flyout>
+          <StackPanel Spacing="10" Orientation="Horizontal" Margin="0,0,5,0">
+            <Border Width="35" Height="35" CornerRadius="2" Background="{StaticResource PreviewAccentColor}"/>
+            <Border CornerRadius="2" ClipToBounds="True">
+              <StackPanel Orientation="Horizontal">
+                <Border Width="35" Height="35" Background="{StaticResource PreviewDarkColor}"/>
+                <Border Width="35" Height="35" Background="{StaticResource PreviewLightColor}"/>
+                <Border Width="35" Height="35" Background="{StaticResource PreviewLightColorSemi}"/>
+                <Border Width="35" Height="35" Background="{StaticResource PreviewCenterKey}"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </DropDownButton>
+        <Button x:Name="EyedropperButton" Width="45" Height="45" Padding="0"
+                Background="Transparent" BorderThickness="1" CornerRadius="4"
+                ToolTip.Tip="Pick color from screen (Esc or Right-Click to cancel)"
+                Click="OnEyedropper">
+          <PathIcon Width="18" Height="18"
+                    Data="M19.35,3.04l1.61,1.61c0.59,0.59,0.59,1.54,0,2.12L17.5,10.23l1.15,1.15c0.39,0.39,0.39,1.02,0,1.41s-1.02,0.39-1.41,0l-0.71-0.71l-7.79,7.79C8.36,20.25,7.85,20.47,7.32,20.47H4.5c-0.55,0-1-0.45-1-1v-2.82c0-0.53,0.21-1.04,0.59-1.41l7.79-7.79l-0.71-0.71c-0.39-0.39-0.39-1.02,0-1.41s1.02-0.39,1.41,0l1.15,1.15l3.46-3.46C17.81,2.45,18.76,2.45,19.35,3.04z M5.5,17.06v1.41h1.41l7.79-7.79l-1.41-1.41L5.5,17.06z"/>
+        </Button>
+      </StackPanel>
+      <ListBox ItemsSource="{Binding TrackColors}" SelectedIndex="{Binding SelectedIndex}"
+              Background="Transparent" Height="50" Margin="20,0">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Border Background="{Binding AccentColor}" CornerRadius="2" Width="25"/>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+        <ListBox.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Rows="2" />
+          </ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem" x:DataType="local:TrackColor">
+            <Setter Property="ToolTip.Tip" Value="{Binding Name}"/>
+          </Style>
+          <Style Selector="ListBoxItem:selected /template/ ContentPresenter" x:DataType="local:TrackColor">
+            <Setter Property="Background" Value="{Binding AccentColorLightSemi}"/>
+          </Style>
+        </ListBox.Styles>
+      </ListBox>
+    </StackPanel>
     <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" VerticalAlignment="Top">
       <Button Content="{StaticResource button.cancel}" MinWidth="50" Click="OnCancel"/>
       <Button Content="{StaticResource button.apply}" MinWidth="50" Click="OnFinish"/>

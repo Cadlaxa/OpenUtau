@@ -119,10 +119,13 @@ namespace OpenUtau.App.Controls {
         public bool IsVoicePart => PartDoc is VoicePartDoc;
 
         private const byte ContentAlpha = 0xF8;
-        private readonly Pen notePen = new Pen(new SolidColorBrush(Color.FromArgb(ContentAlpha, 255, 255, 255)), 3);
-        private readonly Pen fadePen = new Pen(Brushes.White);
+        private readonly Pen notePenLight = new Pen(new SolidColorBrush(Color.FromArgb(ContentAlpha, 255, 255, 255)), 3);
+        private readonly Pen notePenDark = new Pen(new SolidColorBrush(Color.FromArgb(ContentAlpha, 20, 20, 20)), 3);
+        private readonly Pen fadePenLight = new Pen(Brushes.White);
+        private readonly Pen fadePenDark = new Pen(Brushes.Black);
         private List<IDisposable> unbinds = new List<IDisposable>();
-        private static readonly IBrush waveformFill = new SolidColorBrush(Color.FromArgb(ContentAlpha, 255, 255, 255));
+        private static readonly IBrush waveformFillLight = new SolidColorBrush(Color.FromArgb(ContentAlpha, 255, 255, 255));
+        private static readonly IBrush waveformFillDark = new SolidColorBrush(Color.FromArgb(ContentAlpha, 20, 20, 20));
         private readonly WaveformEnvelope waveform = new WaveformEnvelope();
 
         private (RenderPhrase phrase, bool rendered)[] phraseBlocks = [];
@@ -240,11 +243,32 @@ namespace OpenUtau.App.Controls {
             }
             var voicePartDoc = partDoc as VoicePartDoc;
             var wavePartDoc = partDoc as WavePartDoc;
-            var backgroundBrush = Selected ? ThemeManager.AccentBrush2 : ThemeManager.AccentBrush1;
+            IBrush brush1 = ThemeManager.AccentBrush1;
+            IBrush brush1Semi = ThemeManager.AccentBrush1Semi;
+            IBrush brush2 = ThemeManager.AccentBrush2;
+            IBrush brush2Semi = ThemeManager.AccentBrush2Semi;
+            IPen pen1 = ThemeManager.AccentPen1;
+            IPen pen2 = ThemeManager.AccentPen2;
+            if (Preferences.Default.UseTrackColor && doc.GetTrackByNo(partDoc.TrackNo) is { } track) {
+                var tcolor = ThemeManager.GetTrackColor(track.TrackColor);
+                brush1 = tcolor.AccentColor;
+                brush1Semi = new SolidColorBrush(tcolor.AccentColor.Color, 0.5);
+                var sec = ThemeManager.IsDarkMode ? tcolor.AccentColorLight : tcolor.AccentColorDark;
+                brush2 = sec;
+                brush2Semi = new SolidColorBrush(sec.Color, 0.5);
+                pen1 = new Pen(brush1, 1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                pen2 = new Pen(brush2, 1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            }
+            var backgroundBrush = Selected ? brush2 : brush1;
+            var contentBrush = ThemeManager.GetContrastBrush(backgroundBrush);
+            bool lightBg = ReferenceEquals(contentBrush, Brushes.Black);
+            var notePen = lightBg ? notePenDark : notePenLight;
+            var fadePen = lightBg ? fadePenDark : fadePenLight;
+            var waveformFill = lightBg ? waveformFillDark : waveformFillLight;
             // Background
             bool hasVoiceNotes = voicePartDoc != null && !voicePartDoc.Notes.IsDefaultOrEmpty;
             if (Preferences.Default.RenderStatusInTrackBar && hasVoiceNotes) {
-                context.DrawRectangle(Selected ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush1Semi, null, new Rect(1, 0, Width - 1, Height - 1), 4, 4);
+                context.DrawRectangle(Selected ? brush2Semi : brush1Semi, null, new Rect(1, 0, Width - 1, Height - 1), 4, 4);
             } else {
                 context.DrawRectangle(backgroundBrush, null, new Rect(1, 0, Width - 1, Height - 1), 4, 4);
             }
@@ -312,15 +336,15 @@ namespace OpenUtau.App.Controls {
             } else if (wavePartDoc != null) {
                 // Waveform
                 try {
-                    DrawWaveform(context, wavePartDoc, doc.TimeAxis);
+                    DrawWaveform(context, wavePartDoc, doc.TimeAxis, waveformFill);
                 } catch (Exception e) {
                     Log.Error(e, "failed to draw waveform");
                 }
                 // Fade
                 int fadeInTicks = wavePartDoc.FadeIn;
                 int fadeOutTicks = wavePartDoc.FadeOut;
-                var brush = Brushes.White;
-                var pen = Selected ? ThemeManager.AccentPen2 : ThemeManager.AccentPen1;
+                var brush = contentBrush;
+                var pen = Selected ? pen2 : pen1;
                 using (var state = context.PushTransform(Matrix.CreateTranslation(FadeIn, 0))) {
                     context.DrawGeometry(brush, pen, pointGeometry);
                 }
@@ -336,7 +360,7 @@ namespace OpenUtau.App.Controls {
             }
 
             // Text
-            var textLayout = TextLayoutCache.Get(Text, Brushes.White, 12);
+            var textLayout = TextLayoutCache.Get(Text, contentBrush, 12);
             using (var state = context.PushTransform(Matrix.CreateTranslation(3, 2))) {
                 context.DrawRectangle(Brushes.Transparent, null, new Rect(new Point(0, 0), new Size(textLayout.Width, textLayout.Height)));
                 textLayout.Draw(context, new Point());
@@ -345,7 +369,7 @@ namespace OpenUtau.App.Controls {
 
         // The file's channels as lanes, on a grid from the part's start: scrolling
         // moves the whole control, so it never re-bins the samples.
-        private void DrawWaveform(DrawingContext context, WavePartDoc wavePartDoc, TimeAxisDoc timeAxis) {
+        private void DrawWaveform(DrawingContext context, WavePartDoc wavePartDoc, TimeAxisDoc timeAxis, IBrush waveformFill) {
             if (!AppSession.Current.WorkGraph.TryGetWaveData(wavePartDoc.Id, out var waveData) || waveData.Peaks == null) {
                 return;
             }

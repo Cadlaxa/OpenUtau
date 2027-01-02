@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -56,6 +57,15 @@ namespace OpenUtau.App {
         public static IBrush ExpShadowNameBrush = Brushes.White;
         public static IBrush ExpActiveBrush = Brushes.Black;
         public static IBrush ExpActiveNameBrush = Brushes.White;
+        public static IBrush NoteBrush1 = Brushes.White;
+        public static IBrush NoteBrush1Semi = Brushes.Gray;
+        public static IPen NotePen1 = new Pen(Brushes.White);
+        public static IPen NotePen1Thickness2 = new Pen(Brushes.White);
+        public static IPen NotePen1Thickness3 = new Pen(Brushes.White);
+        public static IBrush NoteBrush2 = Brushes.Gray;
+        public static IBrush NoteBrush2Semi = Brushes.Gray;
+        public static IPen NotePen2 = new Pen(Brushes.White);
+        public static IPen NotePen2Thickness3 = new Pen(Brushes.White);
 
         public static List<TrackColor> TrackColors = new List<TrackColor>(){
                 new TrackColor("Pink", "#F06292", "#EC407A", "#F48FB1", "#FAC7D8"),
@@ -191,14 +201,10 @@ namespace OpenUtau.App {
             if (Preferences.Default.UseTrackColor) {
                 if (IsDarkMode) {
                     if (resDict.TryGetResource("SelectedTrackAccentBrush", themeVariant, out outVar)) {
-                        CenterKeyNameBrush = (IBrush)outVar!;
                         WhiteKeyBrush = (IBrush)outVar!;
                     }
                     if (resDict.TryGetResource("SelectedTrackCenterKeyBrush", themeVariant, out outVar)) {
                         CenterKeyBrush = (IBrush)outVar!;
-                    }
-                    if (resDict.TryGetResource("WhiteKeyNameBrush", themeVariant, out outVar)) {
-                        WhiteKeyNameBrush = (IBrush)outVar!;
                     }
                     if (resDict.TryGetResource("BlackKeyBrush", themeVariant, out outVar)) {
                         BlackKeyBrush = (IBrush)outVar!;
@@ -206,6 +212,8 @@ namespace OpenUtau.App {
                     if (resDict.TryGetResource("BlackKeyNameBrush", themeVariant, out outVar)) {
                         BlackKeyNameBrush = (IBrush)outVar!;
                     }
+                    WhiteKeyNameBrush = GetContrastBrush(WhiteKeyBrush);
+                    CenterKeyNameBrush = GetContrastBrush(CenterKeyBrush);
                     ExpBrush = BlackKeyBrush;
                     ExpNameBrush = BlackKeyNameBrush;
                     ExpActiveBrush = WhiteKeyBrush;
@@ -214,8 +222,6 @@ namespace OpenUtau.App {
                     ExpShadowNameBrush = CenterKeyNameBrush;
                 } else { // LightMode
                     if (resDict.TryGetResource("SelectedTrackAccentBrush", themeVariant, out outVar)) {
-                        CenterKeyNameBrush = (IBrush)outVar!;
-                        WhiteKeyNameBrush = (IBrush)outVar!;
                         BlackKeyBrush = (IBrush)outVar!;
                     }
                     if (resDict.TryGetResource("SelectedTrackCenterKeyBrush", themeVariant, out outVar)) {
@@ -224,9 +230,9 @@ namespace OpenUtau.App {
                     if (resDict.TryGetResource("WhiteKeyBrush", themeVariant, out outVar)) {
                         WhiteKeyBrush = (IBrush)outVar!;
                     }
-                    if (resDict.TryGetResource("BlackKeyNameBrush", themeVariant, out outVar)) {
-                        BlackKeyNameBrush = (IBrush)outVar!;
-                    }
+                    BlackKeyNameBrush = GetContrastBrush(BlackKeyBrush);
+                    WhiteKeyNameBrush = GetContrastBrush(WhiteKeyBrush);
+                    CenterKeyNameBrush = GetContrastBrush(CenterKeyBrush);
                     ExpBrush = WhiteKeyBrush;
                     ExpNameBrush = WhiteKeyNameBrush;
                     ExpActiveBrush = BlackKeyBrush;
@@ -269,6 +275,39 @@ namespace OpenUtau.App {
                     ExpShadowNameBrush = CenterKeyNameBrush;
                 }
             }
+
+            if (Preferences.Default.UseTrackColor &&
+                resDict.TryGetResource("SelectedTrackAccentBrush", themeVariant, out outVar) &&
+                outVar is IBrush trackAccent) {
+                NoteBrush1 = trackAccent;
+                IBrush trackSecondary = trackAccent;
+                string secondaryKey = IsDarkMode ? "SelectedTrackAccentLightBrush" : "SelectedTrackAccentDarkBrush";
+                if (resDict.TryGetResource(secondaryKey, themeVariant, out var secVar) && secVar is IBrush secBrush) {
+                    trackSecondary = secBrush;
+                }
+                NoteBrush1Semi = NoteBrush1 is ISolidColorBrush b1
+                    ? new SolidColorBrush(b1.Color, 0.5)
+                    : AccentBrush1Semi;
+                NoteBrush2 = trackSecondary;
+                NoteBrush2Semi = NoteBrush2 is ISolidColorBrush b2
+                    ? new SolidColorBrush(b2.Color, 0.5)
+                    : AccentBrush2Semi;
+                NotePen1 = new Pen(NoteBrush1, 1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                NotePen1Thickness2 = new Pen(NoteBrush1, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                NotePen1Thickness3 = new Pen(NoteBrush1, 3, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                NotePen2 = new Pen(NoteBrush2, 1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+                NotePen2Thickness3 = new Pen(NoteBrush2, 3, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            } else {
+                NoteBrush1 = AccentBrush1;
+                NoteBrush1Semi = AccentBrush1Semi;
+                NotePen1 = AccentPen1;
+                NotePen1Thickness2 = AccentPen1Thickness2;
+                NotePen1Thickness3 = AccentPen1Thickness3;
+                NoteBrush2 = AccentBrush2;
+                NoteBrush2Semi = AccentBrush2Semi;
+                NotePen2 = AccentPen2;
+                NotePen2Thickness3 = AccentPen2Thickness3;
+            }
         }
 
         public static string GetString(string key) {
@@ -290,11 +329,52 @@ namespace OpenUtau.App {
             return false;
         }
 
-        public static TrackColor GetTrackColor(string name) {
+        public static TrackColor GetTrackColor(string? name) {
+            if (!string.IsNullOrEmpty(name) && name.StartsWith("Custom;")) {
+                try {
+                    string[] colors = name.Split(";");
+                    return new TrackColor("Custom", colors[1], colors[2], colors[3], colors[4]);
+                } catch {
+                    return TrackColors.First(c => c.Name == "Blue");
+                }
+            }
             if (TrackColors.Any(c => c.Name == name)) {
                 return TrackColors.First(c => c.Name == name);
             }
             return TrackColors.First(c => c.Name == "Blue");
+        }
+
+        public static bool IsLightColor(Color color) {
+            double luminance = (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255.0;
+            return luminance > 0.6;
+        }
+
+        public static IBrush GetContrastBrush(IBrush background) {
+            return background is ISolidColorBrush solid && IsLightColor(solid.Color)
+                ? Brushes.Black
+                : Brushes.White;
+        }
+
+        public static Color GetContrastColor(Color color) {
+            return IsLightColor(color) ? Avalonia.Media.Colors.Black : Avalonia.Media.Colors.White;
+        }
+
+        /// <summary>
+        /// Get color shade by amount from -1 (darker) to 1 (lighter).
+        /// </summary>
+        public static Color GetColorShade(Color color, double amount) {
+            HsvColor hsv = color.ToHsv();
+            double t = Math.Clamp(amount, -1.0, 1.0);
+
+            if (t >= 0) {
+                double newS = hsv.S * (1.0 - t);
+                double newV = hsv.V + (1.0 - hsv.V) * t;
+                return HsvColor.FromAhsv(hsv.A, hsv.H, newS, newV).ToRgb();
+            }
+            else {
+                double newV = hsv.V * (1.0 + t);
+                return HsvColor.FromAhsv(hsv.A, hsv.H, hsv.S, newV).ToRgb();
+            }
         }
     }
 

@@ -199,6 +199,8 @@ namespace OpenUtau.App.Controls {
                 });
             MessageBus.Current.Listen<PartRefreshEvent>()
                 .Subscribe(_ => RefreshGhostNotes());
+            MessageBus.Current.Listen<ThemeChangedEvent>()
+                .Subscribe(_ => InvalidateVisual());
             this.WhenAnyValue(x => x.PartId)
                 .Subscribe(id => {
                     if (id.HasValue) {
@@ -634,8 +636,8 @@ namespace OpenUtau.App.Controls {
             }
             // apply the transparent/greyed-out brush if an error was found
             var brush = selectedNoteIds.Contains(note.Id)
-                ? (hasError ? ThemeManager.AccentBrush3Semi : ThemeManager.AccentBrush2)
-                : (hasError ? ThemeManager.NeutralAccentBrushSemi : ThemeManager.AccentBrush1);
+                ? (hasError ? ThemeManager.AccentBrush3Semi : ThemeManager.NoteBrush2)
+                : (hasError ? ThemeManager.NeutralAccentBrushSemi : ThemeManager.NoteBrush1);
             if (!selectedNoteIds.Contains(note.Id)) {
                 float highlight = ShowPlaybackNoteHighlight
                     ? (activePlaybackNoteId.HasValue && note.Id == activePlaybackNoteId.Value
@@ -645,7 +647,7 @@ namespace OpenUtau.App.Controls {
                             : 0)
                     : 0;
                 if (highlight > 0.001f) {
-                    brush = BlendBrush(brush, hasError ? ThemeManager.AccentBrush3Semi : ThemeManager.AccentBrush2, highlight);
+                    brush = BlendBrush(brush, hasError ? ThemeManager.AccentBrush3Semi : ThemeManager.NoteBrush2, highlight);
                 }
             }
             context.DrawRectangle(brush, null, new Rect(leftTop, rightBottom), 2, 2);
@@ -672,8 +674,8 @@ namespace OpenUtau.App.Controls {
                 if (isTransition) {
                     // Badge Background utilizes the same hasError flag
                     var badgeBrush = selectedNoteIds.Contains(note.Id)
-                        ? (hasError ? ThemeManager.AccentBrush3Semi : ThemeManager.AccentBrush2)
-                        : (hasError ? ThemeManager.NeutralAccentBrushSemi : ThemeManager.AccentBrush1);
+                        ? (hasError ? ThemeManager.AccentBrush3Semi : ThemeManager.NoteBrush2)
+                        : (hasError ? ThemeManager.NeutralAccentBrushSemi : ThemeManager.NoteBrush1);
 
                     if (isCurrentDefault) {
                         double boxWidth = 16; 
@@ -690,7 +692,7 @@ namespace OpenUtau.App.Controls {
                             boxRect.Y + boxHeight / 2
                         );
                         context.DrawRectangle(badgeBrush, null, boxRect, 3, 3);
-                        context.DrawEllipse(Brushes.White, null, center, dotRadius, dotRadius);
+                        context.DrawEllipse(ThemeManager.GetContrastBrush(badgeBrush), null, center, dotRadius, dotRadius);
                         
                     } else {
                         var factory = OpenUtau.Api.PhonemizerFactory.Get(currentPh) ?? OpenUtau.Api.PhonemizerFactory.GetAll().FirstOrDefault(f => f.name == currentPh || (currentPh.Length > 0 && f.name.EndsWith(currentPh)));
@@ -706,7 +708,7 @@ namespace OpenUtau.App.Controls {
                             }
                         }
                         if (!string.IsNullOrEmpty(displayLang)) {
-                            var langLayout = TextLayoutCache.Get(displayLang, Avalonia.Media.Brushes.White, 10,
+                            var langLayout = TextLayoutCache.Get(displayLang, ThemeManager.GetContrastBrush(badgeBrush), 10,
                                 useUiFont: Preferences.Default.UseUiFontForNotes);
                             double paddingX = 3;
                             double paddingY = 1.5;
@@ -726,19 +728,21 @@ namespace OpenUtau.App.Controls {
                 }
             }
             string displayLyric = note.Lyric;
+            var textBrush = ThemeManager.GetContrastBrush(brush);
             int txtsize = 12;
-            var textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+            var textLayout = TextLayoutCache.Get(displayLyric, textBrush, txtsize,
                 useUiFont: Preferences.Default.UseUiFontForNotes);
             if (txtsize > size.Height) {
                 return;
             }
             if (textLayout.Height + 5 < size.Height) {
                 txtsize = (int)(12 * (size.Height / textLayout.Height));
-                textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
-                    useUiFont: Preferences.Default.UseUiFontForNotes);            }
+                textLayout = TextLayoutCache.Get(displayLyric, textBrush, txtsize,
+                    useUiFont: Preferences.Default.UseUiFontForNotes);
+            }
             if (textLayout.Width + 5 > size.Width) {
                 displayLyric = displayLyric[0] + "..";
-                textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+                textLayout = TextLayoutCache.Get(displayLyric, textBrush, txtsize,
                     useUiFont: Preferences.Default.UseUiFontForNotes);
                 if (textLayout.Width + 5 > size.Width) {
                     return;
@@ -906,10 +910,37 @@ namespace OpenUtau.App.Controls {
             context.DrawLine(pen, periodEnd, periodEnd + new Vector(0, height));
         }
 
+        private static readonly IPen FinalPitchDarkPen = new Pen(new SolidColorBrush(Color.FromRgb(32, 32, 32)), 1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        private static readonly IPen FinalPitchLightPen = new Pen(new SolidColorBrush(Color.FromRgb(235, 235, 235)), 1, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+
         private void RenderFinalPitch(VoicePartDoc partDoc, double leftTick, double rightTick, NotesViewModel viewModel, DrawingContext context) {
-            var pen = ThemeManager.FinalPitchPen!;
+            var outsidePen = ThemeManager.FinalPitchPen!;
+            var insideNotePen = outsidePen;
+            var insideSelectedNotePen = outsidePen;
+            if (Preferences.Default.UseTrackColor) {
+                outsidePen = ThemeManager.IsDarkMode ? FinalPitchLightPen : FinalPitchDarkPen;
+                if (ThemeManager.NoteBrush1 is ISolidColorBrush note1Solid) {
+                    insideNotePen = ThemeManager.IsLightColor(note1Solid.Color) ? FinalPitchDarkPen : FinalPitchLightPen;
+                }
+                if (ThemeManager.NoteBrush2 is ISolidColorBrush note2Solid) {
+                    insideSelectedNotePen = ThemeManager.IsLightColor(note2Solid.Color) ? FinalPitchDarkPen : FinalPitchLightPen;
+                }
+            }
             if (!Core.Execution.AppSession.Current.WorkGraph.TryGetRenderPhrases(partDoc.Id, out var phrases)) {
                 return;
+            }
+            var notes = partDoc.Notes;
+            IPen GetPitchPenAt(int tick, double tone) {
+                if (!Preferences.Default.UseTrackColor) {
+                    return outsidePen;
+                }
+                for (int n = 0; n < notes.Length; n++) {
+                    var note = notes[n];
+                    if (tick >= note.Position && tick <= note.End && Math.Abs(tone - note.AdjustedTone) <= 0.55) {
+                        return selectedNoteIds.Contains(note.Id) ? insideSelectedNotePen : insideNotePen;
+                    }
+                }
+                return outsidePen;
             }
             foreach (var phrase in phrases) {
                 if (phrase.position - partDoc.Position > rightTick || phrase.end - partDoc.Position < leftTick) {
@@ -918,20 +949,40 @@ namespace OpenUtau.App.Controls {
                 int pitchStart = phrase.position - phrase.leading - partDoc.Position;
                 int startIdx = (int)Math.Max(0, (leftTick - pitchStart) / 5);
                 int endIdx = (int)Math.Min(phrase.pitches.Length, (rightTick - pitchStart) / 5 + 1);
-                var points = new Points();
+                var runPoints = new Points();
+                IPen? activePen = null;
+                Point? prevPoint = null;
+                void FlushRun() {
+                    if (activePen != null && runPoints.Count >= 2) {
+                        context.DrawGeometry(null, activePen, new PolylineGeometry(runPoints, false));
+                        runPoints = new Points();
+                    } else {
+                        runPoints.Clear();
+                    }
+                    activePen = null;
+                }
                 for (int i = startIdx; i < endIdx; ++i) {
                     float p = phrase.pitches[i];
+                    int t = pitchStart + i * 5;
+                    double tone = p / 100.0;
+                    var pen = GetPitchPenAt(t, tone);
                     if (i > startIdx && i < endIdx - 1 &&
+                        ReferenceEquals(pen, activePen) &&
                         p == phrase.pitches[i - 1] && p == phrase.pitches[i + 1]) {
                         continue;
                     }
-                    int t = pitchStart + i * 5;
-                    points.Add(viewModel.TickToneToPoint(t, p / 100 - 0.5));
+                    var pt = viewModel.TickToneToPoint(t, tone - 0.5);
+                    if (!ReferenceEquals(pen, activePen)) {
+                        FlushRun();
+                        activePen = pen;
+                        if (prevPoint.HasValue) {
+                            runPoints.Add(prevPoint.Value);
+                        }
+                    }
+                    runPoints.Add(pt);
+                    prevPoint = pt;
                 }
-                if (points.Count >= 2) {
-                    var geometry = new PolylineGeometry(points, false);
-                    context.DrawGeometry(null, pen, geometry);
-                }
+                FlushRun();
             }
         }
     }

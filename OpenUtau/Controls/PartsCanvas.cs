@@ -153,7 +153,12 @@ namespace OpenUtau.App.Controls {
                     }
                 });
             MessageBus.Current.Listen<ThemeChangedEvent>()
-                .Subscribe(_ => InvalidateVisual());
+                .Subscribe(_ => {
+                    InvalidateVisual();
+                    foreach (var (_, control) in partControls) {
+                        control.InvalidateVisual();
+                    }
+                });
         }
 
         protected override Size ArrangeOverride(Size finalSize) {

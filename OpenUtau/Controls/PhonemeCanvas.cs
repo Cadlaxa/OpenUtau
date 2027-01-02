@@ -77,6 +77,8 @@ namespace OpenUtau.App.Controls {
             pointGeometry = new EllipseGeometry(new Rect(-2.5, -2.5, 5, 5));
             MessageBus.Current.Listen<NotesRefreshEvent>()
                 .Subscribe(_ => InvalidateVisual());
+            MessageBus.Current.Listen<ThemeChangedEvent>()
+                .Subscribe(_ => InvalidateVisual());
             MessageBus.Current.Listen<NotesSelectionEvent>()
                 .Subscribe(e => {
                     selectedNoteIds.Clear();
@@ -169,8 +171,8 @@ namespace OpenUtau.App.Controls {
                 if (!phoneme.Error) {
                     if (!supportsEnvelope) {
                         double xRight = Math.Round(viewModel.TickToneToPoint(phoneme.End, 0).X) + 0.5;
-                        var penBar = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentPen2 : ThemeManager.AccentPen1;
-                        var brushBar = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush1Semi;
+                        var penBar = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NotePen2 : ThemeManager.NotePen1;
+                        var brushBar = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NoteBrush2Semi : ThemeManager.NoteBrush1Semi;
                         context.DrawRectangle(brushBar, penBar, new Rect(x, y, xRight - x, height + 1));
                     } else if (phoneme.Envelope.Length >= 5) {
                         double x0 = viewModel.TickToneToPoint(timeAxis.MsPosToTickPos(posMs + phoneme.Envelope[0].X) - partDoc.Position, 0).X;
@@ -184,8 +186,8 @@ namespace OpenUtau.App.Controls {
                         double x4 = viewModel.TickToneToPoint(timeAxis.MsPosToTickPos(posMs + phoneme.Envelope[4].X) - partDoc.Position, 0).X;
                         double y4 = (1 - phoneme.Envelope[4].Y / 100) * height;
 
-                        var pen = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentPen2 : ThemeManager.AccentPen1;
-                        var brush = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush1Semi;
+                        var pen = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NotePen2 : ThemeManager.NotePen1;
+                        var brush = selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NoteBrush2Semi : ThemeManager.NoteBrush1Semi;
 
                         var point0 = new Point(x0, y + y0);
                         var point1 = new Point(x1, y + y1);
@@ -216,9 +218,9 @@ namespace OpenUtau.App.Controls {
                     }
                 }
 
-                var penPos = ThemeManager.AccentPen2;
+                var penPos = ThemeManager.NotePen2;
                 if (phoneme.RawPosition != phoneme.Position) {
-                    penPos = ThemeManager.AccentPen2Thickness3;
+                    penPos = ThemeManager.NotePen2Thickness3;
                 }
                 context.DrawLine(penPos, new Point(x, y), new Point(x, y + height));
 
@@ -230,7 +232,7 @@ namespace OpenUtau.App.Controls {
                         = PhonemeUIRender.AliasPosition(viewModel, phoneme, langCode, ref lastTextEndX, ref raiseText);
                         bool isHovered = hoverNoteId == phoneme.NoteId && hoverPhonemeIndex == phoneme.PhonemeIndex;
                         using (var state = context.PushTransform(Matrix.CreateTranslation(textX + 2, textY))) {
-                            var pen = isHovered ? ThemeManager.AccentPen1Thickness2
+                            var pen = isHovered ? ThemeManager.NotePen1Thickness2
                                 : phoneme.Error ? ErrorPen
                                 : ThemeManager.NeutralAccentPenSemi;
                             context.DrawRectangle(ThemeManager.BackgroundBrush, pen, new Rect(new Point(-2, 1.5), size), 4, 4);

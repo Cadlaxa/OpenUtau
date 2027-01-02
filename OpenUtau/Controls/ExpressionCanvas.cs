@@ -109,6 +109,8 @@ namespace OpenUtau.App.Controls {
                     curveSelection = e.selection;
                     InvalidateVisual();
                 });
+            MessageBus.Current.Listen<ThemeChangedEvent>()
+                .Subscribe(_ => InvalidateVisual());
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
@@ -178,12 +180,12 @@ namespace OpenUtau.App.Controls {
                 }
                 double defaultHeight = Math.Round(Bounds.Height - Bounds.Height * (descriptor.DefaultValue - descriptor.Min) / (descriptor.Max - descriptor.Min));
                 
-                var lPen = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPen : ThemeManager.AccentPen1;
-                var lPen2 = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPenThickness3 : ThemeManager.AccentPen1Thickness3;
-                var lPenSelected = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPen : ThemeManager.AccentPen2;
-                var lPen2Selected = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPenThickness3 : ThemeManager.AccentPen2Thickness3;
+                var lPen = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPen : ThemeManager.NotePen1;
+                var lPen2 = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPenThickness3 : ThemeManager.NotePen1Thickness3;
+                var lPenSelected = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPen : ThemeManager.NotePen2;
+                var lPen2Selected = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPenThickness3 : ThemeManager.NotePen2Thickness3;
                 var lPen3 = new Pen(ThemeManager.NeutralAccentBrush, 1, new DashStyle(new double[] { 4, 4 }, 0));
-                var brush = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentBrush : ThemeManager.AccentBrush1;
+                var brush = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentBrush : ThemeManager.NoteBrush1;
                 
                 double x3 = Math.Round(viewModel.TickToneToPoint(leftTick, 0).X);
                 double x4 = Math.Round(viewModel.TickToneToPoint(rightTick, 0).X);
@@ -373,9 +375,9 @@ namespace OpenUtau.App.Controls {
                     if (leftBound >= rightTick || rightBound <= leftTick) {
                         continue;
                     }
-                    var hPen = DisplayMode == ExpDisMode.Shadow ? shadowHPen : (selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentPen2Thickness3 : ThemeManager.AccentPen1Thickness3);
-                    var vPen = DisplayMode == ExpDisMode.Shadow ? shadowVPen : (selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentPen2Thickness3 : ThemeManager.AccentPen1Thickness3);
-                    var brush = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentBrush : (selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.AccentBrush2 : ThemeManager.AccentBrush1);
+                    var hPen = DisplayMode == ExpDisMode.Shadow ? shadowHPen : (selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NotePen2Thickness3 : ThemeManager.NotePen1Thickness3);
+                    var vPen = DisplayMode == ExpDisMode.Shadow ? shadowVPen : (selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NotePen2Thickness3 : ThemeManager.NotePen1Thickness3);
+                    var brush = DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentBrush : (selectedNoteIds.Contains(phoneme.NoteId) ? ThemeManager.NoteBrush2 : ThemeManager.NoteBrush1);
 
                     var (value, overriden) = ResolvePhonemeExpression(partDoc, notesById, layout, phoneme, descriptor);
                     double x1 = Math.Round(viewModel.TickToneToPoint(phoneme.Position, 0).X);
@@ -502,7 +504,7 @@ namespace OpenUtau.App.Controls {
                 if (run.End < leftTick || run.X > rightTick) {
                     continue;
                 }
-                pen ??= DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPenThickness3 : ThemeManager.AccentPen1Thickness3;
+                pen ??= DisplayMode == ExpDisMode.Shadow ? ThemeManager.NeutralAccentPenThickness3 : ThemeManager.NotePen1Thickness3;
                 var ys = run.Ys.AsSpan();
                 int startIdx = Math.Max(0, (int)Math.Floor((leftTick - UMaskedCurve.interval - run.X) / UMaskedCurve.interval));
                 int endIdx = Math.Min(ys.Length, (int)Math.Ceiling((rightTick + UMaskedCurve.interval - run.X) / UMaskedCurve.interval) + 1);

@@ -491,7 +491,7 @@
     </Style>
   </Style>
 
-  <Style Selector="ColorPicker TextBox">
+  <Style Selector="ColorView TextBox,ColorPicker TextBox">
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="CornerRadius" Value="0,4,4,0"/>
     <Setter Property="Height" Value="32"/>

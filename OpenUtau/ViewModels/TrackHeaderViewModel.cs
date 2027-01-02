@@ -63,6 +63,7 @@ namespace OpenUtau.App.ViewModels {
         public ReactiveCommand<string, RxVoid> SelectRendererCommand { get; }
         [Reactive] public partial string TrackName { get; set; } = string.Empty;
         [Reactive] public partial SolidColorBrush TrackAccentColor { get; set; } = ThemeManager.GetTrackColor("Blue").AccentColor;
+        [Reactive] public partial IBrush TrackNoForeground { get; set; } = Brushes.White;
         [Reactive] public partial TrackColor TrackColor { get; set; } = ThemeManager.GetTrackColor("Blue");
         [Reactive] public partial double Volume { get; set; }
         [Reactive] public partial double Pan { get; set; }
@@ -198,12 +199,15 @@ namespace OpenUtau.App.ViewModels {
                 });
             this.WhenAnyValue(x => x.IsSelected)
                 .Subscribe(_ => RefreshSelectionStyle());
+            this.WhenAnyValue(x => x.TrackAccentColor)
+                .Subscribe(_ => RefreshSelectionStyle());
 
             RefreshAvatar();
             RefreshSelectionStyle();
         }
 
         public void RefreshSelectionStyle() {
+            TrackNoForeground = ThemeManager.GetContrastBrush(TrackAccentColor);
             HeaderBorderBrush = IsSelected
                 ? TrackAccentColor
                 : ThemeManager.NeutralAccentBrushSemi;
@@ -457,6 +461,7 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(TrackNo));
             this.RaisePropertyChanged(nameof(TrackName));
             this.RaisePropertyChanged(nameof(TrackAccentColor));
+            this.RaisePropertyChanged(nameof(TrackNoForeground));
             this.RaisePropertyChanged(nameof(TrackColor));
             this.RaisePropertyChanged(nameof(Phonemizer));
             this.RaisePropertyChanged(nameof(PhonemizerTag));
